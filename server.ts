@@ -456,6 +456,7 @@ function getDailyDigest() {
            AND ${NOT_EXPIRED_LIVENESS_SQL}
            AND COALESCE(j.seniority_blocked, 0) = 0
            AND COALESCE(j.cv_score, 0) >= 35
+           AND j.is_daily_pick = 1
          ORDER BY CASE WHEN v.deliberation_id = ? THEN 0 ELSE 1 END ASC,
                   j.is_daily_pick DESC,
                   COALESCE(j.location_priority_tier, 4) ASC,
