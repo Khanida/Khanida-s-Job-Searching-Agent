@@ -563,6 +563,90 @@ async function fetchRemotive(): Promise<NormalizedJob[]> {
     });
 }
 
+const TRUSTED_LISTING_HOSTS = [
+  'google.com',
+  'boards.greenhouse.io',
+  'job-boards.greenhouse.io',
+  'jobs.ashbyhq.com',
+  'jobs.lever.co',
+];
+
+export function classifyListingAvailability(status: number, body: string): 'live' | 'expired' | 'unverified' {
+  if (status === 404 || status === 410) return 'expired';
+  if (status < 200 || status >= 300) return 'unverified';
+  const closed = /no longer accepting applications|position has been filled|job is no longer available|this job is no longer available|this role is closed|vacancy is closed|job has expired|position is no longer available|we are no longer accepting|not accepting applications|application deadline has passed|job not found/i;
+  return closed.test(body) ? 'expired' : 'live';
+}
+
+function isTrustedListingUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.toLowerCase().replace(/^www\\./, '');
+    return parsed.protocol === 'https:' && TRUSTED_LISTING_HOSTS.some((domain) => host === domain || host.endsWith('.' + domain));
+  } catch {
+    return false;
+  }
+}
+
+async function verifyOneListing(job: NormalizedJob): Promise<NormalizedJob> {
+  const checkedAt = new Date().toISOString();
+  if (!isTrustedListingUrl(job.url)) {
+    return { ...job, liveness_status: 'unverified', liveness_checked_at: checkedAt };
+  }
+
+  try {
+    const response = await fetch(job.url, {
+      method: 'GET',
+      redirect: 'follow',
+      signal: AbortSignal.timeout(5000),
+      headers: {
+        Accept: 'text/html,application/xhtml+xml',
+        'User-Agent': 'Mozilla/5.0 (compatible; AdeenaJobAgent/2.0; vacancy-check)',
+        Range: 'bytes=0-32767',
+      },
+    });
+    const finalUrl = new URL(response.url || job.url);
+    if (!isTrustedListingUrl(finalUrl.toString())) {
+      return { ...job, liveness_status: 'unverified', liveness_checked_at: checkedAt };
+    }
+
+    let body = '';
+    if (response.body) {
+      const reader = response.body.getReader();
+      try {
+        while (body.length < 32768) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          body += new TextDecoder().decode(value, { stream: true });
+        }
+      } finally {
+        await reader.cancel().catch(() => undefined);
+      }
+    }
+    return {
+      ...job,
+      liveness_status: classifyListingAvailability(response.status, body),
+      liveness_checked_at: checkedAt,
+    };
+  } catch {
+    return { ...job, liveness_status: 'unverified', liveness_checked_at: checkedAt };
+  }
+}
+
+async function verifyListingLiveness(jobs: NormalizedJob[]): Promise<NormalizedJob[]> {
+  const results = new Array<NormalizedJob>(jobs.length);
+  let nextIndex = 0;
+  const worker = async () => {
+    while (true) {
+      const index = nextIndex++;
+      if (index >= jobs.length) return;
+      results[index] = await verifyOneListing(jobs[index]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(8, jobs.length) }, () => worker()));
+  return results;
+}
+
 export interface SourceSyncSummary {
   fetchedTotal: number;
   upsertedTotal: number;
