@@ -36,6 +36,8 @@ test('explicit no-sponsorship language wins over generic mention', () => {
   assert.equal(classifyVisaEvidence('We do not offer visa sponsorship; applicants must already have the right to work.'), 'not_supported');
   assert.equal(classifyVisaEvidence('We do not provide sponsorship.'), 'not_supported');
   assert.equal(classifyVisaEvidence('We are unable to sponsor applicants.'), 'not_supported');
+  assert.equal(classifyVisaEvidence('We do not provide housing, but visa sponsorship is available.'), 'confirmed');
+  assert.equal(classifyVisaEvidence('We sponsor visas for eligible candidates.'), 'confirmed');
 });
 
 test('unverified and suspicious employers cannot pass authenticity gate', () => {
@@ -76,6 +78,14 @@ test('remote job with Saudi eligibility is not blocked by irrelevant visa wordin
     url: 'https://jobs.ashbyhq.com/example/123', source: 'Ashby', authenticity_status: 'likely_official',
   } as any);
   assert.equal(result.status, 'pass');
+});
+
+test('remote jobs explicitly excluding Saudi Arabia do not pass', () => {
+  const result = evaluateHardEligibility(profile as any, {
+    title: 'Remote Developer', location: 'Worldwide', description: 'Worldwide remote, except Saudi Arabia.',
+    url: 'https://jobs.ashbyhq.com/example/123', source: 'Ashby', authenticity_status: 'likely_official',
+  } as any);
+  assert.equal(result.status, 'block');
 });
 
 test('remote country eligibility in description is recognized', () => {
