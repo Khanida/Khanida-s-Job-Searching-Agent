@@ -581,7 +581,7 @@ export function classifyListingAvailability(status: number, body: string): 'live
 function isTrustedListingUrl(rawUrl: string): boolean {
   try {
     const parsed = new URL(rawUrl);
-    const host = parsed.hostname.toLowerCase().replace(/^www\\./, '');
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
     return parsed.protocol === 'https:' && TRUSTED_LISTING_HOSTS.some((domain) => host === domain || host.endsWith('.' + domain));
   } catch {
     return false;
@@ -668,9 +668,9 @@ export async function syncAllJobSources(db: DatabaseSync): Promise<SourceSyncSum
   ];
 
   const settled = await Promise.allSettled(fetchers);
-  const collected: NormalizedJob[] = settled.flatMap((r) =>
+  const collected: NormalizedJob[] = await verifyListingLiveness(settled.flatMap((r) =>
     r.status === 'fulfilled' ? r.value : []
-  );
+  ));
 
   const bySource: Record<string, number> = {};
   const nowIso = new Date().toISOString();
