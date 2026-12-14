@@ -6,3 +6,7 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Local candidate/job data must not be committed.
+data/*.db
+data/*.db-*
