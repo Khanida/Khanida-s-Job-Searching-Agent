@@ -161,7 +161,7 @@ function formatPostedDate(raw?: string | number): string {
 }
 
 function isRelevantTechOrGradRole(title: string): boolean {
-  return /software|engineer|developer|qa|quality|test|embedded|firmware|hardware|robot|product|frontend|front-end|mobile|flutter|react|typescript|python|java|c\+\+|security|cloud|devops|data|ai|ml|graduate|junior|associate|intern|support|design|ui|ux/i.test(
+  return /software|engineer|developer|qa|quality|test|embedded|firmware|hardware|robot|product|frontend|front-end|mobile|flutter|react|typescript|python|java|c\+\+|security|cloud|devops|data|ai|ml|graduate|junior|associate|intern|support|design|ui|ux|administrative|admin|operations|coordinator|customer service|customer success|office assistant|executive assistant/i.test(
     title
   );
 }
