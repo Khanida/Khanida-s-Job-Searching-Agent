@@ -66,11 +66,15 @@ function remoteIncludesCurrentResidence(profile: Partial<CandidateProfile>, job:
   const country = (profile.residence || '').split(',').pop()?.trim() || '';
   if (!country) return false;
   const escapedCountry = country.replace(/[.*+?^\${}()|[\]\\]/g, '\\$&');
-  const excluded = new RegExp(
-    '\\b(?:except|excluding|exclude|not open to|not available to|not eligible in|cannot hire in|can\\'t hire in|not hiring in|unable to hire in)\\b.{0,60}\\b' + escapedCountry + '\\b|\\b' + escapedCountry + '\\b.{0,60}\\b(?:not eligible|not available|excluded|ineligible)\\b',
+  const excludedBeforeCountry = new RegExp(
+    '\\b(?:except|excluding|exclude|not open to|not available to|not eligible in|cannot hire in|not hiring in|unable to hire in)\\b.{0,60}\\b' + escapedCountry + '\\b',
     'i'
   );
-  if (excluded.test(haystack)) return false;
+  const excludedAfterCountry = new RegExp(
+    '\\b' + escapedCountry + '\\b.{0,60}\\b(?:not eligible|not available|excluded|ineligible)\\b',
+    'i'
+  );
+  if (excludedBeforeCountry.test(haystack) || excludedAfterCountry.test(haystack)) return false;
   if (/\b(worldwide|anywhere in the world|global remote)\b/i.test(haystack)) return true;
   return new RegExp('\\b' + escapedCountry + '\\b', 'i').test(haystack);
 }
