@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { classifyVisaEvidence, evaluateHardEligibility, isFreshlyVerifiedLiveListing } from './jobEligibility.ts';
 import JSZip from 'jszip';
 import type {
   CandidateProfile,
@@ -181,11 +182,13 @@ const KNOWN_SKILLS = [
 ];
 
 const ROLE_PATTERNS: Array<{ role: string; keywords: string[] }> = [
-  { role: 'Junior Embedded Systems Engineer', keywords: ['embedded', 'microcontroller', 'arduino', 'stm32', 'esp32', 'rtos', 'fpga', 'verilog', 'vhdl', 'firmware', 'robotics'] },
+  { role: 'Junior Robotics Software Engineer', keywords: ['robotics software', 'ros', 'python', 'computer vision', 'autonomy'] },
   { role: 'Junior Software Engineer', keywords: ['python', 'java', 'javascript', 'typescript', 'react', 'node.js', 'git', 'software', 'next.js'] },
   { role: 'QA Engineer', keywords: ['qa', 'software testing', 'selenium', 'playwright', 'cypress', 'pytest', 'junit', 'quality assurance'] },
   { role: 'Graduate Engineer', keywords: ['engineering', 'b.e.', 'b.s.', 'bachelor', 'graduate', 'computer systems', 'computer science'] },
-  { role: 'IT Support & Cloud Engineer', keywords: ['linux', 'aws', 'azure', 'docker', 'kubernetes', 'troubleshooting', 'networking', 'hardware'] },
+  { role: 'IT Support / Technical Support', keywords: ['it support', 'technical support', 'troubleshooting', 'linux', 'networking', 'cloud'] },
+  { role: 'Junior Data Analyst', keywords: ['data analyst', 'data analysis', 'excel', 'sql', 'python', 'reporting'] },
+  { role: 'Operations / Administrative Coordinator', keywords: ['operations', 'administrative', 'coordinator', 'office assistant', 'customer support'] },
   { role: 'Flutter / Mobile Developer', keywords: ['flutter', 'dart', 'firebase', 'mobile', 'android', 'ios'] },
   { role: 'UI/UX & Graphic Designer', keywords: ['figma', 'ui/ux', 'graphic design', 'adobe photoshop', 'illustrator', 'canva', 'tailwind css'] },
 ];
@@ -445,16 +448,7 @@ export function evaluateLocationPriority(
   const inCurrentCountry = Boolean(currentCountry && locLower.includes(currentCountry));
   const isRemote = /\b(remote|worldwide|anywhere|global)\b/i.test(locLower);
 
-  const hasVisa =
-    (!visaEv.includes('not verified') &&
-      !visaEv.includes('not explicitly verified') &&
-      (visaEv.includes('mentioned') ||
-        visaEv.includes('visa') ||
-        visaEv.includes('sponsor') ||
-        visaEv.includes('work permit') ||
-        visaEv.includes('work authorization') ||
-        visaEv.includes('iqama'))) ||
-    /\b(visa sponsorship|sponsor visa|work permit|iqama|relocation sponsorship)\b/i.test(descLower);
+  const hasVisa = classifyVisaEvidence(`${job.visa_evidence || ''} ${job.description || ''}`) === 'confirmed';
 
   const hasAccommodation =
     (/accommodation:\s*mentioned|relocation:\s*mentioned|housing\s*\/\s*relocation|accommodation\s*\/\s*relocation|accommodation terms mentioned/i.test(
@@ -1260,7 +1254,7 @@ export function scoreCvMatch(
     return hasSkillMatch(hay, skill);
   });
 
-  const isTechTitle = /\b(engineer|developer|embedded|firmware|hardware|rtl|asic|fpga|qa|test|automation|software|robotics|programmer|technician|sdet|systems)\b/i.test(
+  const isTechTitle = /\b(engineer|developer|embedded|firmware|hardware|rtl|asic|fpga|qa|test|automation|software|robotics|programmer|technician|sdet|systems|administrative|admin|operations|coordinator|assistant|customer support|customer success|data analyst|it support|technical support)\b/i.test(
     titleLower
   );
 
@@ -1297,7 +1291,7 @@ export function scoreCvMatch(
 
   const isJuniorTechTitle =
     isTechTitle &&
-    /\b(junior|jr\.?|graduate|early[\s-]career|entry[\s-]level|new\s+grad|intern|internship|trainee|associate|werkstudent)\b/i.test(
+    /\b(junior|jr\.?|graduate|early[\s-]career|entry[\s-]level|new\s+grad|intern|internship|trainee|associate|werkstudent|assistant|coordinator)\b/i.test(
       titleLower
     );
 
@@ -1768,7 +1762,8 @@ export function runJuryDeliberation(
     const hasCvEvidence = cvMatch.matchedSkills.length >= 1 || cvMatch.matchedRoles.length >= 1;
 
     const locPriority = evaluateLocationPriority(profile, job);
-    const isLive = job.liveness_status === 'live';
+    const hardEligibility = evaluateHardEligibility(profile, job);
+    const isLive = isFreshlyVerifiedLiveListing(job);
 
     const locationBoost =
       locPriority.tier <= 2
@@ -1786,6 +1781,9 @@ export function runJuryDeliberation(
         Math.round(boost * 0.55)
     );
     if (!hasCvEvidence) {
+      rawScore = Math.min(34, rawScore);
+    }
+    if (hardEligibility.status !== 'pass') {
       rawScore = Math.min(34, rawScore);
     }
     if (!constraintPass) {
@@ -1807,6 +1805,7 @@ export function runJuryDeliberation(
       !matchesHandledDuplicate &&
       isLive &&
       constraintPass &&
+      hardEligibility.status === 'pass' &&
       job.authenticity_status !== 'suspicious' &&
       cvMatch.score >= 38 &&
       hasCvEvidence;
@@ -1824,9 +1823,13 @@ export function runJuryDeliberation(
         ? elig.hasLanguageMismatch
           ? 'REJECTED — LANGUAGE REQUIREMENT MISMATCH'
           : 'REJECTED — SENIORITY / PROFILE CONSTRAINT'
-        : !hasCvEvidence || cvMatch.score < 38
-          ? 'LOW CV MATCH — OFF-PROFILE DOMAIN'
-          : !isLive
+        : hardEligibility.status === 'block'
+          ? 'NOT ELIGIBLE — HARD FILTER'
+          : hardEligibility.status === 'review'
+            ? 'INVESTIGATE — ELIGIBILITY UNVERIFIED'
+            : !hasCvEvidence || cvMatch.score < 38
+              ? 'LOW CV MATCH — OFF-PROFILE DOMAIN'
+              : !isLive
             ? 'REJECTED — LINK UNAVAILABLE / UNVERIFIED'
             : finalScore >= 55
               ? 'APPROVED BY MAJORITY VOTE'
@@ -1836,9 +1839,11 @@ export function runJuryDeliberation(
       ? 'Previously rejected/dismissed in your pipeline; kept in Jury memory as a negative training example.'
       : !constraintPass
         ? elig.reason.replace(/^OBJECTION:\s*/i, '')
-        : !hasCvEvidence
-          ? 'No direct overlap with your CV skills or target role tracks; filtered out of Daily Picks.'
-          : !isLive
+        : hardEligibility.status !== 'pass'
+          ? hardEligibility.reasons.join(' ')
+          : !hasCvEvidence
+            ? 'No direct overlap with your CV skills or target role tracks; filtered out of Daily Picks.'
+            : !isLive
             ? 'Posting reachability could not be confirmed today. Excluded from the top 5.'
             : locPriority.tier === 1
               ? `Priority Tier 1: Located in your current city (${profile.residence || preferredCity}). Ranked first.`
@@ -1849,6 +1854,13 @@ export function runJuryDeliberation(
                   : 'Strong entry-level CV & skill alignment; ranked behind local and full-relocation roles.';
 
     const args = [
+      {
+        agent_name: 'Visa & Eligibility Gate',
+        agent_role: 'Mandatory Work Authorization, Country Eligibility & Role Scope',
+        argument_type: 'hard_eligibility',
+        statement: `Hard eligibility: ${hardEligibility.status.toUpperCase()}. Visa evidence: ${hardEligibility.visa}. Authenticity: ${hardEligibility.authenticity}. Role scope: ${hardEligibility.role}. ${hardEligibility.reasons.join(' ')}`,
+        score: hardEligibility.status === 'pass' ? 100 : hardEligibility.status === 'review' ? 35 : 0,
+      },
       {
         agent_name: 'Listing Availability Examiner',
         agent_role: 'Posting Link & Availability Verification',
@@ -2082,7 +2094,7 @@ export function recalibrateScoresFromWeights(
     const elig = evaluateRoleEligibility(profile, job, weightMap);
     const constraintPass = elig.constraintPass;
     const locPriority = evaluateLocationPriority(profile, job);
-    const isLive = job.liveness_status === 'live';
+    const isLive = isFreshlyVerifiedLiveListing(job);
 
     const locationBoost =
       locPriority.tier <= 2

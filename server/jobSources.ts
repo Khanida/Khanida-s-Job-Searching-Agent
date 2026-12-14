@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { classifyVisaEvidence } from './jobEligibility.ts';
 
 interface NormalizedJob {
   id: string;
@@ -133,38 +134,44 @@ function stripHtml(html: string): string {
 }
 
 function detectVisaEvidence(text: string): string {
-  const lower = (text || '').toLowerCase();
-  if (/visa sponsorship|sponsor visa|work permit sponsorship|relocation assistance|relocation support|relocation package/i.test(lower)) {
-    return 'Visa / relocation support mentioned in posting';
-  }
-  if (/visa|relocation|work authorization|iqama|transferable/i.test(lower)) {
-    return 'Work authorization or relocation terms mentioned';
-  }
+  const state = classifyVisaEvidence(text || '');
+  if (state === 'confirmed') return 'Explicit visa sponsorship stated in posting';
+  if (state === 'not_supported') return 'Posting explicitly excludes visa sponsorship';
   return 'Not explicitly verified';
 }
 
-function detectHousingEvidence(text: string): string {
+export function detectHousingEvidence(text: string): string {
   const lower = (text || '').toLowerCase();
-  if (/housing allowance|housing provided|accommodation provided|staff accommodation|company accommodation|furnished apartment|temporary housing|relocation stipend|relocation package|relocation assistance|relocation allowance|relocation support/i.test(lower)) {
-    return 'Accommodation / relocation package mentioned';
+  const benefits: string[] = [];
+
+  if (/housing allowance|housing provided|accommodation provided|staff accommodation|company accommodation|furnished apartment|temporary housing|relocation housing|housing included|accommodation allowance/i.test(lower)) {
+    benefits.push('Accommodation / housing benefit mentioned');
+  } else if (/accommodation|housing/i.test(lower)) {
+    benefits.push('Accommodation terms mentioned; verify whether funded');
   }
-  if (/accommodation|housing/i.test(lower)) {
-    return 'Accommodation terms mentioned';
+
+  if (/relocation package|relocation assistance|relocation support|relocation allowance|relocation stipend|moving allowance|reimbursement of moving costs/i.test(lower)) {
+    benefits.push('Employer relocation support mentioned');
   }
-  return 'Standard compensation only';
+
+  if (/flight tickets|airfare|air fare|flights? (?:provided|covered|paid|included)|annual air ticket|joining ticket|return ticket/i.test(lower)) {
+    benefits.push('Flight / airfare benefit mentioned');
+  }
+
+  return benefits.length ? benefits.join('; ') : 'No accommodation, relocation, or flight benefit explicitly stated';
 }
 
 function formatPostedDate(raw?: string | number): string {
-  if (!raw) return 'Recently posted';
+  if (!raw) return 'Unknown';
   const d = typeof raw === 'number'
     ? new Date(raw > 1e12 ? raw : raw * 1000)
     : new Date(raw);
-  if (Number.isNaN(d.getTime())) return 'Recently posted';
+  if (Number.isNaN(d.getTime())) return 'Unknown';
   return d.toISOString().slice(0, 10);
 }
 
 function isRelevantTechOrGradRole(title: string): boolean {
-  return /software|engineer|developer|qa|quality|test|embedded|firmware|hardware|robot|product|frontend|front-end|mobile|flutter|react|typescript|python|java|c\+\+|security|cloud|devops|data|ai|ml|graduate|junior|associate|intern|support|design|ui|ux/i.test(
+  return /software|engineer|developer|qa|quality|test|embedded|firmware|hardware|robot|product|frontend|front-end|mobile|flutter|react|typescript|python|java|c\+\+|security|cloud|devops|data|ai|ml|graduate|junior|associate|intern|support|design|ui|ux|administrative|admin|operations|coordinator|customer service|customer success|office assistant|executive assistant/i.test(
     title
   );
 }
@@ -236,7 +243,7 @@ async function fetchGoogleCareers(): Promise<NormalizedJob[]> {
           title,
           company,
           location,
-          url: link,
+          url: link.startsWith('http') ? link : new URL(link, 'https://www.google.com').toString(),
           source: 'Google Careers',
           description,
           visa_evidence: detectVisaEvidence(description),
@@ -245,7 +252,7 @@ async function fetchGoogleCareers(): Promise<NormalizedJob[]> {
           liveness_checked_at: nowIso,
           authenticity_status: 'likely_official',
           authenticity_evidence: 'Direct official Google Careers requisition feed.',
-          posted_date: formatPostedDate(nowIso),
+          posted_date: formatPostedDate(),
           ...extractSalaryInfo(description),
         });
       }
@@ -443,7 +450,7 @@ async function fetchGreenhouseBoards(): Promise<NormalizedJob[]> {
             liveness_checked_at: nowIso,
             authenticity_status: 'likely_official',
             authenticity_evidence: `Direct ${b.company} Greenhouse ATS careers board.`,
-            posted_date: formatPostedDate(j.updated_at as string | undefined),
+            posted_date: formatPostedDate(),
             ...extractSalaryInfo(desc),
           } satisfies NormalizedJob;
         });
@@ -520,7 +527,7 @@ async function fetchArbeitnow(): Promise<NormalizedJob[]> {
         url: String(j.url),
         source: 'Arbeitnow',
         description: desc,
-        visa_evidence: detectVisaEvidence(`${j.visa_sponsorship ? 'visa sponsorship ' : ''}${desc}`),
+        visa_evidence: detectVisaEvidence(`${j.visa_sponsorship ? 'Visa sponsorship is available. ' : ''}${desc}`),
         housing_evidence: detectHousingEvidence(desc),
         liveness_status: 'live',
         liveness_checked_at: nowIso,
@@ -566,6 +573,90 @@ async function fetchRemotive(): Promise<NormalizedJob[]> {
     });
 }
 
+const TRUSTED_LISTING_HOSTS = [
+  'google.com',
+  'boards.greenhouse.io',
+  'job-boards.greenhouse.io',
+  'jobs.ashbyhq.com',
+  'jobs.lever.co',
+];
+
+export function classifyListingAvailability(status: number, body: string): 'live' | 'expired' | 'unverified' {
+  if (status === 404 || status === 410) return 'expired';
+  if (status < 200 || status >= 300) return 'unverified';
+  const closed = /no longer accepting applications|position has been filled|job is no longer available|this job is no longer available|this role is closed|vacancy is closed|job has expired|position is no longer available|we are no longer accepting|not accepting applications|application deadline has passed|job not found/i;
+  return closed.test(body) ? 'expired' : 'live';
+}
+
+function isTrustedListingUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+    return parsed.protocol === 'https:' && TRUSTED_LISTING_HOSTS.some((domain) => host === domain || host.endsWith('.' + domain));
+  } catch {
+    return false;
+  }
+}
+
+async function verifyOneListing(job: NormalizedJob): Promise<NormalizedJob> {
+  const checkedAt = new Date().toISOString();
+  if (!isTrustedListingUrl(job.url)) {
+    return { ...job, liveness_status: 'unverified', liveness_checked_at: checkedAt };
+  }
+
+  try {
+    const response = await fetch(job.url, {
+      method: 'GET',
+      redirect: 'follow',
+      signal: AbortSignal.timeout(5000),
+      headers: {
+        Accept: 'text/html,application/xhtml+xml',
+        'User-Agent': 'Mozilla/5.0 (compatible; AdeenaJobAgent/2.0; vacancy-check)',
+        Range: 'bytes=0-32767',
+      },
+    });
+    const finalUrl = new URL(response.url || job.url);
+    if (!isTrustedListingUrl(finalUrl.toString())) {
+      return { ...job, liveness_status: 'unverified', liveness_checked_at: checkedAt };
+    }
+
+    let body = '';
+    if (response.body) {
+      const reader = response.body.getReader();
+      try {
+        while (body.length < 32768) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          body += new TextDecoder().decode(value, { stream: true });
+        }
+      } finally {
+        await reader.cancel().catch(() => undefined);
+      }
+    }
+    return {
+      ...job,
+      liveness_status: classifyListingAvailability(response.status, body),
+      liveness_checked_at: checkedAt,
+    };
+  } catch {
+    return { ...job, liveness_status: 'unverified', liveness_checked_at: checkedAt };
+  }
+}
+
+async function verifyListingLiveness(jobs: NormalizedJob[]): Promise<NormalizedJob[]> {
+  const results = new Array<NormalizedJob>(jobs.length);
+  let nextIndex = 0;
+  const worker = async () => {
+    while (true) {
+      const index = nextIndex++;
+      if (index >= jobs.length) return;
+      results[index] = await verifyOneListing(jobs[index]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(8, jobs.length) }, () => worker()));
+  return results;
+}
+
 export interface SourceSyncSummary {
   fetchedTotal: number;
   upsertedTotal: number;
@@ -587,9 +678,9 @@ export async function syncAllJobSources(db: DatabaseSync): Promise<SourceSyncSum
   ];
 
   const settled = await Promise.allSettled(fetchers);
-  const collected: NormalizedJob[] = settled.flatMap((r) =>
+  const collected: NormalizedJob[] = await verifyListingLiveness(settled.flatMap((r) =>
     r.status === 'fulfilled' ? r.value : []
-  );
+  ));
 
   const bySource: Record<string, number> = {};
   const nowIso = new Date().toISOString();

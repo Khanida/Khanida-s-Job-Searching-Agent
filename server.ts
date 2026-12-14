@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import type { Request, Response } from 'express';
 import path from 'node:path';
+import { timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { DatabaseSync } from 'node:sqlite';
@@ -72,7 +73,7 @@ function ensureSchema() {
       cv_text TEXT, cv_filename TEXT, cv_uploaded_at TEXT, cv_analysis TEXT,
       experience_level TEXT DEFAULT 'entry-level',
       excluded_skills TEXT DEFAULT 'Rust',
-      excluded_job_terms TEXT DEFAULT 'backend, back-end, full-stack, full stack',
+      excluded_job_terms TEXT DEFAULT 'electronics technician, electrical technician, electronics engineer, electrical engineer, pcb design, circuit design, electrical installation, assembly technician',
       updated_at TEXT
     );
     CREATE TABLE IF NOT EXISTS applications (
@@ -138,6 +139,17 @@ function ensureSchema() {
 
 ensureSchema();
 
+// Migrate only the untouched seed profile. Never overwrite user-customized preferences.
+db.prepare(
+  `UPDATE profile SET
+     skills='Python, C++, Java, Flutter, Firebase, HTML, CSS, JavaScript, QA, Graphic Design',
+     target_roles='Junior Software Engineer, QA Engineer, IT Support / Technical Support, Junior Data Analyst, Graduate Technology Role, Operations Coordinator, Administrative Assistant, Customer Support',
+     excluded_job_terms='electronics technician, electrical technician, electronics engineer, electrical engineer, pcb design, circuit design, electrical installation, assembly technician'
+   WHERE id=1
+     AND target_roles='Junior Embedded Systems Engineer, Junior Software Engineer, QA Engineer, Graduate Engineer'
+     AND skills='Python, C++, Java, Flutter, Firebase, HTML, CSS, JavaScript, QA, Embedded Systems, Graphic Design'`
+).run();
+
 function backfillJobSalaries() {
   const rows = db
     .prepare('SELECT id, description FROM jobs WHERE salary_min IS NULL AND salary_max IS NULL')
@@ -169,8 +181,8 @@ function getProfileRow(): CandidateProfile {
       `INSERT INTO profile (id, name, citizenship, residence, degree, skills, target_roles, cv_text, updated_at)
        VALUES (1, 'Adeena Khanzada', 'Pakistani', 'Jeddah, Saudi Arabia',
        'B.E. Computer Systems Engineering, MUET',
-       'Python, C++, Java, Flutter, Firebase, HTML, CSS, JavaScript, QA, Embedded Systems, Graphic Design',
-       'Junior Embedded Systems Engineer, Junior Software Engineer, QA Engineer, Graduate Engineer',
+       'Python, C++, Java, Flutter, Firebase, HTML, CSS, JavaScript, QA, Graphic Design',
+       'Junior Software Engineer, QA Engineer, IT Support / Technical Support, Junior Data Analyst, Graduate Technology Role, Operations Coordinator, Administrative Assistant, Customer Support',
        '', ?)`
     ).run(nowIso);
     return getProfileRow();
@@ -208,7 +220,7 @@ function getProfileRow(): CandidateProfile {
 }
 
 const EXPIRED_LIVENESS_SQL = "liveness_status IN ('expired', 'unavailable')";
-const NOT_EXPIRED_LIVENESS_SQL = "(liveness_status IS NULL OR liveness_status NOT IN ('expired', 'unavailable'))";
+const NOT_EXPIRED_LIVENESS_SQL = "(liveness_status NOT IN ('expired', 'unavailable', 'unverified') AND liveness_checked_at IS NOT NULL AND datetime(liveness_checked_at) >= datetime('now', '-24 hours'))";
 
 function getStats() {
   const totalRaw = Number((db.prepare('SELECT COUNT(*) as c FROM jobs').get() as { c: number }).c);
@@ -456,6 +468,7 @@ function getDailyDigest() {
            AND ${NOT_EXPIRED_LIVENESS_SQL}
            AND COALESCE(j.seniority_blocked, 0) = 0
            AND COALESCE(j.cv_score, 0) >= 35
+           AND j.is_daily_pick = 1
          ORDER BY CASE WHEN v.deliberation_id = ? THEN 0 ELSE 1 END ASC,
                   j.is_daily_pick DESC,
                   COALESCE(j.location_priority_tier, 4) ASC,
@@ -1008,6 +1021,33 @@ app.get('/api/jury', (_req: Request, res: Response) => {
 });
 
 let lastSourceSyncMs = 0;
+
+app.post('/api/cron/run', async (req: Request, res: Response) => {
+  const expected = process.env.JOB_AGENT_CRON_SECRET || '';
+  const authorization = String(req.headers.authorization || '');
+  const supplied = authorization.replace(/^Bearer\s+/i, '');
+  if (!expected || !supplied) {
+    res.status(401).json({ error: 'Cron authorization is not configured or was not provided.' });
+    return;
+  }
+  const expectedBytes = Buffer.from(expected);
+  const suppliedBytes = Buffer.from(supplied);
+  if (expectedBytes.length !== suppliedBytes.length || !timingSafeEqual(expectedBytes, suppliedBytes)) {
+    res.status(401).json({ error: 'Unauthorized cron request.' });
+    return;
+  }
+
+  try {
+    const syncResult = await syncAllJobSources(db);
+    lastSourceSyncMs = Date.now();
+    const deliberation = runJuryDeliberation(db, getProfileRow());
+    res.json({ ok: true, sync: syncResult, deliberation, completedAt: new Date().toISOString() });
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Scheduled job search failed.',
+    });
+  }
+});
 
 app.post('/api/sources/sync', async (_req: Request, res: Response) => {
   try {

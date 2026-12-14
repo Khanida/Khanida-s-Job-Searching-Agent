@@ -117,3 +117,33 @@ npm run clean    # remove generated build artifacts
 ## License
 
 This project is currently unlicensed unless a repository-level license is added later.
+
+
+## Job Search Agent 2.0 — eligibility and automation
+
+The `job-search-agent-2.0` branch adds deterministic gates ahead of Gemini's jury scoring:
+
+- Visa sponsorship is **confirmed only by explicit positive vacancy language**. Generic references to visas, relocation, work authorization, or Iqama are not treated as sponsorship.
+- Roles with explicit electronics/electrical technician, PCB, circuit-design, or installation duties are blocked. Robotics software roles remain eligible for review.
+- A remote posting must explicitly include Saudi Arabia or worldwide applicants. “Remote” by itself is not proof that a Jeddah-based applicant can work there.
+- International on-site roles require explicit vacancy-level sponsorship. Saudi-based roles remain under review unless transferable Iqama / sponsorship-transfer eligibility is stated.
+- Only secure URLs on known official ATS domains or the official Google Careers source can pass the initial authenticity gate. Other employers are marked for investigation, not assumed genuine.
+- Unknown posting dates remain **Unknown**. Retrieval time is not a publication date.
+- The daily digest is restricted to jobs that actually passed the current jury's hard gate.
+
+### Daily automation setup
+
+The daily GitHub Actions workflow is configured to call `POST /api/cron/run` at 13:00 UTC **after this branch is merged into the repository's default branch** (GitHub scheduled workflows do not run from feature branches). Configure these repository secrets:
+
+- `APP_URL`: deployed application base URL, without a trailing slash.
+- `JOB_AGENT_CRON_SECRET`: a long random secret. Set the exact same value in the deployed app environment.
+
+The cron endpoint rejects requests without a matching Bearer token. You can also run the workflow manually from GitHub Actions.
+
+### Important limitations
+
+- Source feeds are discovery channels, not proof of eligibility. A source returning a job does not establish that it is still accepting applications or will sponsor a Pakistani national.
+- “Live” currently means the source feed returned the vacancy; it is not a full employer-page revalidation. Vacancy liveness, deadline, and nationality eligibility need a second verification layer before any result can be labeled APPLY NOW.
+- Salary take-home pay and cost-of-living estimates are not yet reliable enough to score monthly savings. Do not interpret gross salary as disposable income.
+- The GitHub repository currently contains a tracked SQLite database at `data/jobs.db`. Treat this as a privacy/security issue: remove personal records from the repository and rotate/rewrite history if sensitive data was committed. Adding the path to `.gitignore` alone will not remove an already tracked file or purge Git history.
+- The Express API has additional endpoints beyond the new cron route; this change does not constitute a full API authentication or security audit.
