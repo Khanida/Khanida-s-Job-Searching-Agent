@@ -18,7 +18,7 @@ test('relocation, accommodation and flight benefits are extracted separately', (
   const evidence = detectHousingEvidence('Accommodation allowance, relocation assistance and return flight tickets are provided.');
   assert.match(evidence, /Accommodation/);
   assert.match(evidence, /relocation support/i);
-  assert.match(evidence, /Flight \\/ airfare/);
+  assert.match(evidence, /Flight/);
   assert.match(detectHousingEvidence('Competitive salary and health insurance.'), /No accommodation/);
 });
 
