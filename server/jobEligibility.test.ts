@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test from 'node:test';\nimport { classifyListingAvailability } from './jobSources.ts';
 import assert from 'node:assert/strict';
 import {
   classifyVisaEvidence,
@@ -12,7 +12,7 @@ const profile = {
   residence: 'Jeddah, Saudi Arabia',
 } as const;
 
-test('generic visa mention is not sponsorship evidence', () => {
+test('vacancy liveness requires a reachable, non-closed listing page', () => {\n  assert.equal(classifyListingAvailability(200, '<html>Apply now</html>'), 'live');\n  assert.equal(classifyListingAvailability(404, ''), 'expired');\n  assert.equal(classifyListingAvailability(410, ''), 'expired');\n  assert.equal(classifyListingAvailability(200, '<p>This job is no longer available</p>'), 'expired');\n  assert.equal(classifyListingAvailability(403, ''), 'unverified');\n});\n\ntest('generic visa mention is not sponsorship evidence', () => {
   assert.equal(classifyVisaEvidence('Applicants must have valid work authorization.'), 'unknown');
   assert.equal(classifyVisaEvidence('Relocation assistance may be available.'), 'unknown');
 });
