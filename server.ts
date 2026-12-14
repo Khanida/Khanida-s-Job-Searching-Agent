@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import type { Request, Response } from 'express';
 import path from 'node:path';
+import { timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { DatabaseSync } from 'node:sqlite';
@@ -1009,6 +1010,33 @@ app.get('/api/jury', (_req: Request, res: Response) => {
 });
 
 let lastSourceSyncMs = 0;
+
+app.post('/api/cron/run', async (req: Request, res: Response) => {
+  const expected = process.env.JOB_AGENT_CRON_SECRET || '';
+  const authorization = String(req.headers.authorization || '');
+  const supplied = authorization.replace(/^Bearer\\s+/i, '');
+  if (!expected || !supplied) {
+    res.status(401).json({ error: 'Cron authorization is not configured or was not provided.' });
+    return;
+  }
+  const expectedBytes = Buffer.from(expected);
+  const suppliedBytes = Buffer.from(supplied);
+  if (expectedBytes.length !== suppliedBytes.length || !timingSafeEqual(expectedBytes, suppliedBytes)) {
+    res.status(401).json({ error: 'Unauthorized cron request.' });
+    return;
+  }
+
+  try {
+    const syncResult = await syncAllJobSources(db);
+    lastSourceSyncMs = Date.now();
+    const deliberation = runJuryDeliberation(db, getProfileRow());
+    res.json({ ok: true, sync: syncResult, deliberation, completedAt: new Date().toISOString() });
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Scheduled job search failed.',
+    });
+  }
+});
 
 app.post('/api/sources/sync', async (_req: Request, res: Response) => {
   try {
