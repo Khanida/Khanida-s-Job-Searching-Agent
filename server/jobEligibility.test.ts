@@ -25,6 +25,8 @@ test('explicit vacancy sponsorship is confirmed', () => {
 test('explicit no-sponsorship language wins over generic mention', () => {
   assert.equal(classifyVisaEvidence('Visa sponsorship is not available.'), 'not_supported');
   assert.equal(classifyVisaEvidence('We do not offer visa sponsorship; applicants must already have the right to work.'), 'not_supported');
+  assert.equal(classifyVisaEvidence('We do not provide sponsorship.'), 'not_supported');
+  assert.equal(classifyVisaEvidence('We are unable to sponsor applicants.'), 'not_supported');
 });
 
 test('unverified and suspicious employers cannot pass authenticity gate', () => {
@@ -58,7 +60,7 @@ test('remote role must explicitly include Saudi Arabia or worldwide', () => {
   assert.ok(result.reasons.some((reason) => reason.includes('Saudi Arabia')));
 });
 
-test('international on-site role without confirmed sponsorship is review, not pass', () => {
+test('remote job with Saudi eligibility is not blocked by irrelevant visa wording', () => {\n  const result = evaluateHardEligibility(profile as any, {\n    title: 'Remote Junior Developer', location: 'Remote - Saudi Arabia',\n    description: 'Remote position open to candidates in Saudi Arabia. No visa sponsorship is provided.',\n    url: 'https://jobs.ashbyhq.com/example/123', source: 'Ashby', authenticity_status: 'likely_official',\n  } as any);\n  assert.equal(result.status, 'pass');\n});\n\ntest('remote country eligibility in description is recognized', () => {\n  const result = evaluateHardEligibility(profile as any, {\n    title: 'Junior Developer', location: 'Remote', description: 'Remote role open to Saudi Arabia residents. We can sponsor the successful candidate.',\n    url: 'https://jobs.ashbyhq.com/example/123', source: 'Ashby', authenticity_status: 'likely_official',\n  } as any);\n  assert.equal(result.status, 'pass');\n});\n\ntest('international on-site role without confirmed sponsorship is review, not pass', () => {
   const result = evaluateHardEligibility(profile as any, {
     title: 'Graduate Software Engineer',
     location: 'London, UK',
