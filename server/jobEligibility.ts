@@ -19,7 +19,7 @@ export function classifyVisaEvidence(text: string): EvidenceState {
   const value = (text || '').replace(/\s+/g, ' ').trim();
   if (!value) return 'unknown';
 
-  const negative = /\b(no|not|cannot|can't|unable to|will not|won't|do not|don't)\b.{0,70}\b(visa sponsorship|sponsor(?:ship)?|work permit sponsorship)\b|\b(visa sponsorship|sponsorship)\b.{0,70}\b(not available|not provided|unavailable|not offered)\b/i;
+  const negative = /\b(no|not|cannot|can't|unable to|will not|won't|do not|don't)\b.{0,70}\b(visa sponsorship|sponsor(?:ship)?|work permit sponsorship)\b|\b(visa sponsorship|sponsorship)\b.{0,70}\b(excluded|excludes|not available|not provided|unavailable|not offered)\b/i;
   if (negative.test(value)) return 'not_supported';
 
   const positive = /\b(we (?:can|will|do) sponsor|visa sponsorship (?:is )?(?:available|provided|offered)|sponsorship (?:is )?(?:available|provided|offered|considered)|(?:will|can) sponsor (?:the )?(?:successful )?candidate|employer-sponsored visa|work permit sponsorship (?:available|provided|offered)|sponsor(?:ship)? available for (?:international|overseas) applicants)\b/i;
