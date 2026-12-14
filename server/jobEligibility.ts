@@ -16,7 +16,7 @@ export function classifyVisaEvidence(text: string): EvidenceState {
   const value = (text || '').replace(/\s+/g, ' ').trim();
   if (!value) return 'unknown';
 
-  const negative = /\b(no\s+(?:visa\s+)?sponsorship|not\s+(?:offering|providing)\s+(?:(?:visa|work permit)\s+)?sponsorship|(?:visa\s+)?sponsorship\s+(?:is\s+)?(?:not available|not provided|not offered|unavailable|excluded)|(?:do not|don't|cannot|can't|will not|won't|unable to|not able to)\s+(?:provide|offer|consider)\s+(?:(?:visa|work permit)\s+)?sponsorship|(?:do not|don't|cannot|can't|will not|won't|unable to|not able to)\s+sponsor\s+(?:visas?|work permits?))\b/i;
+  const negative = /\b(no\s+(?:visa\s+)?sponsorship|not\s+(?:offering|providing)\s+(?:(?:visa|work permit)\s+)?sponsorship|(?:visa\s+)?sponsorship\s+(?:is\s+)?(?:not available|not provided|not offered|unavailable|excluded)|(?:do not|don't|cannot|can't|will not|won't|unable to|not able to)\s+(?:provide|offer|consider)\s+(?:(?:visa|work permit)\s+)?sponsorship|(?:do not|don't|cannot|can't|will not|won't|unable to|not able to)\s+sponsor(?:\s+(?:visas?|work permits?|candidates?|applicants?))?)\b/i;
   if (negative.test(value)) return 'not_supported';
 
   const positive = /\b(we (?:can|will|do) sponsor|we sponsor (?:visas?|work permits?)|visa sponsorship (?:is )?(?:available|provided|offered)|sponsorship (?:is )?(?:available|provided|offered|considered)|(?:will|can) sponsor (?:the )?(?:successful )?candidate|employer-sponsored visa|work permit sponsorship (?:available|provided|offered)|sponsor(?:ship)? available for (?:international|overseas) applicants)\b/i;
