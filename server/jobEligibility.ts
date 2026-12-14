@@ -116,9 +116,11 @@ export function evaluateHardEligibility(
     return { status: 'block', visa, authenticity, role, reasons };
   }
 
-  const needsVisa = !remote && !/\b(saudi arabia|saudi|jeddah|riyadh)\b/i.test(String(job.location || ''));
+  const localSaudiRole = !remote && /\b(saudi arabia|saudi|jeddah|riyadh)\b/i.test(String(job.location || ''));
+  const needsVisa = !remote && !localSaudiRole;
+  const localIqamaTransferConfirmed = /\b(transferable iqama|iqama transfer (?:available|accepted)|sponsorship transfer (?:available|accepted)|transfer of sponsorship)\b/i.test(String(job.description || ''));
   const remoteEligible = !remote || remoteIncludesCurrentResidence(profile, job);
-  if (authenticity !== 'confirmed' || (needsVisa && visa !== 'confirmed') || !remoteEligible) {
+  if (authenticity !== 'confirmed' || (needsVisa && visa !== 'confirmed') || (localSaudiRole && !localIqamaTransferConfirmed) || !remoteEligible) {
     return { status: 'review', visa, authenticity, role, reasons };
   }
 
