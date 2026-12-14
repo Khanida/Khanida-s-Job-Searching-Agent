@@ -1,5 +1,5 @@
 import test from 'node:test';
-import { classifyListingAvailability } from './jobSources.ts';
+import { classifyListingAvailability, detectHousingEvidence } from './jobSources.ts';
 import assert from 'node:assert/strict';
 import {
   classifyVisaEvidence,
@@ -13,6 +13,14 @@ const profile = {
   citizenship: 'Pakistani',
   residence: 'Jeddah, Saudi Arabia',
 } as const;
+
+test('relocation, accommodation and flight benefits are extracted separately', () => {
+  const evidence = detectHousingEvidence('Accommodation allowance, relocation assistance and return flight tickets are provided.');
+  assert.match(evidence, /Accommodation/);
+  assert.match(evidence, /relocation support/i);
+  assert.match(evidence, /Flight \\/ airfare/);
+  assert.match(detectHousingEvidence('Competitive salary and health insurance.'), /No accommodation/);
+});
 
 test('a live link check expires after 24 hours', () => {
   const now = Date.parse('2026-12-14T12:00:00.000Z');
