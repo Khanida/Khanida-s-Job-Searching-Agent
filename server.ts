@@ -73,7 +73,7 @@ function ensureSchema() {
       cv_text TEXT, cv_filename TEXT, cv_uploaded_at TEXT, cv_analysis TEXT,
       experience_level TEXT DEFAULT 'entry-level',
       excluded_skills TEXT DEFAULT 'Rust',
-      excluded_job_terms TEXT DEFAULT 'backend, back-end, full-stack, full stack',
+      excluded_job_terms TEXT DEFAULT 'electronics technician, electrical technician, electronics engineer, electrical engineer, pcb design, circuit design, electrical installation, assembly technician',
       updated_at TEXT
     );
     CREATE TABLE IF NOT EXISTS applications (
@@ -170,8 +170,8 @@ function getProfileRow(): CandidateProfile {
       `INSERT INTO profile (id, name, citizenship, residence, degree, skills, target_roles, cv_text, updated_at)
        VALUES (1, 'Adeena Khanzada', 'Pakistani', 'Jeddah, Saudi Arabia',
        'B.E. Computer Systems Engineering, MUET',
-       'Python, C++, Java, Flutter, Firebase, HTML, CSS, JavaScript, QA, Embedded Systems, Graphic Design',
-       'Junior Embedded Systems Engineer, Junior Software Engineer, QA Engineer, Graduate Engineer',
+       'Python, C++, Java, Flutter, Firebase, HTML, CSS, JavaScript, QA, Graphic Design',
+       'Junior Software Engineer, QA Engineer, IT Support / Technical Support, Junior Data Analyst, Graduate Technology Role, Operations Coordinator, Administrative Assistant, Customer Support',
        '', ?)`
     ).run(nowIso);
     return getProfileRow();
