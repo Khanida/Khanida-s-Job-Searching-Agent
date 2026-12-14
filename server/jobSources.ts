@@ -140,15 +140,25 @@ function detectVisaEvidence(text: string): string {
   return 'Not explicitly verified';
 }
 
-function detectHousingEvidence(text: string): string {
+export function detectHousingEvidence(text: string): string {
   const lower = (text || '').toLowerCase();
-  if (/housing allowance|housing provided|accommodation provided|staff accommodation|company accommodation|furnished apartment|temporary housing|relocation housing|housing included/i.test(lower)) {
-    return 'Accommodation / relocation package mentioned';
+  const benefits: string[] = [];
+
+  if (/housing allowance|housing provided|accommodation provided|staff accommodation|company accommodation|furnished apartment|temporary housing|relocation housing|housing included|accommodation allowance/i.test(lower)) {
+    benefits.push('Accommodation / housing benefit mentioned');
+  } else if (/accommodation|housing/i.test(lower)) {
+    benefits.push('Accommodation terms mentioned; verify whether funded');
   }
-  if (/accommodation|housing/i.test(lower)) {
-    return 'Accommodation terms mentioned';
+
+  if (/relocation package|relocation assistance|relocation support|relocation allowance|relocation stipend|moving allowance|reimbursement of moving costs/i.test(lower)) {
+    benefits.push('Employer relocation support mentioned');
   }
-  return 'Standard compensation only';
+
+  if (/flight tickets|airfare|air fare|flights? (?:provided|covered|paid|included)|annual air ticket|joining ticket|return ticket/i.test(lower)) {
+    benefits.push('Flight / airfare benefit mentioned');
+  }
+
+  return benefits.length ? benefits.join('; ') : 'No accommodation, relocation, or flight benefit explicitly stated';
 }
 
 function formatPostedDate(raw?: string | number): string {
