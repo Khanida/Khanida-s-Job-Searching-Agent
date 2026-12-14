@@ -155,11 +155,11 @@ function detectHousingEvidence(text: string): string {
 }
 
 function formatPostedDate(raw?: string | number): string {
-  if (!raw) return 'Recently posted';
+  if (!raw) return 'Unknown';
   const d = typeof raw === 'number'
     ? new Date(raw > 1e12 ? raw : raw * 1000)
     : new Date(raw);
-  if (Number.isNaN(d.getTime())) return 'Recently posted';
+  if (Number.isNaN(d.getTime())) return 'Unknown';
   return d.toISOString().slice(0, 10);
 }
 
@@ -245,7 +245,7 @@ async function fetchGoogleCareers(): Promise<NormalizedJob[]> {
           liveness_checked_at: nowIso,
           authenticity_status: 'likely_official',
           authenticity_evidence: 'Direct official Google Careers requisition feed.',
-          posted_date: formatPostedDate(nowIso),
+          posted_date: formatPostedDate(),
           ...extractSalaryInfo(description),
         });
       }
@@ -443,7 +443,7 @@ async function fetchGreenhouseBoards(): Promise<NormalizedJob[]> {
             liveness_checked_at: nowIso,
             authenticity_status: 'likely_official',
             authenticity_evidence: `Direct ${b.company} Greenhouse ATS careers board.`,
-            posted_date: formatPostedDate(j.updated_at as string | undefined),
+            posted_date: formatPostedDate(),
             ...extractSalaryInfo(desc),
           } satisfies NormalizedJob;
         });
