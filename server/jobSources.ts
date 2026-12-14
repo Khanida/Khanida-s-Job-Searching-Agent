@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { classifyVisaEvidence } from './jobEligibility.ts';
 
 interface NormalizedJob {
   id: string;
@@ -133,19 +134,15 @@ function stripHtml(html: string): string {
 }
 
 function detectVisaEvidence(text: string): string {
-  const lower = (text || '').toLowerCase();
-  if (/visa sponsorship|sponsor visa|work permit sponsorship|relocation assistance|relocation support|relocation package/i.test(lower)) {
-    return 'Visa / relocation support mentioned in posting';
-  }
-  if (/visa|relocation|work authorization|iqama|transferable/i.test(lower)) {
-    return 'Work authorization or relocation terms mentioned';
-  }
+  const state = classifyVisaEvidence(text || '');
+  if (state === 'confirmed') return 'Explicit visa sponsorship stated in posting';
+  if (state === 'not_supported') return 'Posting explicitly excludes visa sponsorship';
   return 'Not explicitly verified';
 }
 
 function detectHousingEvidence(text: string): string {
   const lower = (text || '').toLowerCase();
-  if (/housing allowance|housing provided|accommodation provided|staff accommodation|company accommodation|furnished apartment|temporary housing|relocation stipend|relocation package|relocation assistance|relocation allowance|relocation support/i.test(lower)) {
+  if (/housing allowance|housing provided|accommodation provided|staff accommodation|company accommodation|furnished apartment|temporary housing|relocation housing|housing included/i.test(lower)) {
     return 'Accommodation / relocation package mentioned';
   }
   if (/accommodation|housing/i.test(lower)) {
@@ -236,7 +233,7 @@ async function fetchGoogleCareers(): Promise<NormalizedJob[]> {
           title,
           company,
           location,
-          url: link,
+          url: link.startsWith('http') ? link : new URL(link, 'https://www.google.com').toString(),
           source: 'Google Careers',
           description,
           visa_evidence: detectVisaEvidence(description),
@@ -520,7 +517,7 @@ async function fetchArbeitnow(): Promise<NormalizedJob[]> {
         url: String(j.url),
         source: 'Arbeitnow',
         description: desc,
-        visa_evidence: detectVisaEvidence(`${j.visa_sponsorship ? 'visa sponsorship ' : ''}${desc}`),
+        visa_evidence: detectVisaEvidence(`${j.visa_sponsorship ? 'Visa sponsorship is available. ' : ''}${desc}`),
         housing_evidence: detectHousingEvidence(desc),
         liveness_status: 'live',
         liveness_checked_at: nowIso,
