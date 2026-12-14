@@ -6,12 +6,20 @@ import {
   classifyAuthenticity,
   classifyRoleFit,
   evaluateHardEligibility,
+  isFreshlyVerifiedLiveListing,
 } from './jobEligibility.ts';
 
 const profile = {
   citizenship: 'Pakistani',
   residence: 'Jeddah, Saudi Arabia',
 } as const;
+
+test('a live link check expires after 24 hours', () => {
+  const now = Date.parse('2026-12-14T12:00:00.000Z');
+  assert.equal(isFreshlyVerifiedLiveListing({ liveness_status: 'live', liveness_checked_at: '2026-12-14T11:00:00.000Z' } as any, now), true);
+  assert.equal(isFreshlyVerifiedLiveListing({ liveness_status: 'live', liveness_checked_at: '2026-12-13T11:00:00.000Z' } as any, now), false);
+  assert.equal(isFreshlyVerifiedLiveListing({ liveness_status: 'live', liveness_checked_at: null } as any, now), false);
+});
 
 test('vacancy liveness requires a reachable, non-closed listing page', () => {
   assert.equal(classifyListingAvailability(200, '<html>Apply now</html>'), 'live');
