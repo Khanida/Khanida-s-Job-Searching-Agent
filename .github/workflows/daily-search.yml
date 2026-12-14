@@ -1,0 +1,28 @@
+name: Daily Job Search
+
+on:
+  schedule:
+    - cron: '0 13 * * *'
+  workflow_dispatch:
+
+jobs:
+  search:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate configuration
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          JOB_AGENT_CRON_SECRET: ${{ secrets.JOB_AGENT_CRON_SECRET }}
+        run: |
+          test -n "$APP_URL" || (echo "Missing APP_URL repository secret" && exit 1)
+          test -n "$JOB_AGENT_CRON_SECRET" || (echo "Missing JOB_AGENT_CRON_SECRET repository secret" && exit 1)
+      - name: Search and convene the jury
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          JOB_AGENT_CRON_SECRET: ${{ secrets.JOB_AGENT_CRON_SECRET }}
+        run: |
+          curl --fail-with-body --silent --show-error \
+            --retry 3 --retry-delay 15 \
+            -X POST "${APP_URL%/}/api/cron/run" \
+            -H "Authorization: Bearer $JOB_AGENT_CRON_SECRET" \
+            -H "Content-Type: application/json"
