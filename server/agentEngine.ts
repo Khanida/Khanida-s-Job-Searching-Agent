@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { evaluateHardEligibility } from './jobEligibility.ts';
+import { classifyVisaEvidence, evaluateHardEligibility } from './jobEligibility.ts';
 import JSZip from 'jszip';
 import type {
   CandidateProfile,
@@ -446,16 +446,7 @@ export function evaluateLocationPriority(
   const inCurrentCountry = Boolean(currentCountry && locLower.includes(currentCountry));
   const isRemote = /\b(remote|worldwide|anywhere|global)\b/i.test(locLower);
 
-  const hasVisa =
-    (!visaEv.includes('not verified') &&
-      !visaEv.includes('not explicitly verified') &&
-      (visaEv.includes('mentioned') ||
-        visaEv.includes('visa') ||
-        visaEv.includes('sponsor') ||
-        visaEv.includes('work permit') ||
-        visaEv.includes('work authorization') ||
-        visaEv.includes('iqama'))) ||
-    /\b(visa sponsorship|sponsor visa|work permit|iqama|relocation sponsorship)\b/i.test(descLower);
+  const hasVisa = classifyVisaEvidence(`${job.visa_evidence || ''} ${job.description || ''}`) === 'confirmed';
 
   const hasAccommodation =
     (/accommodation:\s*mentioned|relocation:\s*mentioned|housing\s*\/\s*relocation|accommodation\s*\/\s*relocation|accommodation terms mentioned/i.test(
