@@ -108,3 +108,11 @@ export function evaluateHardEligibility(
   }
   return { status: 'pass', visa, authenticity, role, reasons };
 }
+
+/** A listing only counts as live for one day after a successful page check. */
+export function isFreshlyVerifiedLiveListing(job: Partial<JobItem>, now = Date.now()): boolean {
+  if (job.liveness_status !== 'live' || !job.liveness_checked_at) return false;
+  const checkedAt = Date.parse(job.liveness_checked_at);
+  const age = now - checkedAt;
+  return Number.isFinite(checkedAt) && age >= -5 * 60 * 1000 && age <= 24 * 60 * 60 * 1000;
+}
