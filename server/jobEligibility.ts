@@ -13,13 +13,13 @@ export interface HardEligibilityResult {
 
 /** Only explicit, vacancy-specific sponsorship language counts. */
 export function classifyVisaEvidence(text: string): EvidenceState {
-  const value = (text || '').replace(/\\s+/g, ' ').trim();
+  const value = (text || '').replace(/\s+/g, ' ').trim();
   if (!value) return 'unknown';
 
-  const negative = /\\b(no\\s+(?:visa\\s+)?sponsorship|not\\s+(?:offering|providing|available|provided|offered)|(?:do not|don't|cannot|can't|will not|won't|unable to|not able to)\\s+(?:provide|offer|consider|sponsor)|(?:visa\\s+)?sponsorship\\s+(?:is\\s+)?(?:not available|not provided|not offered|unavailable|excluded))\\b/i;
+  const negative = /\b(no\s+(?:visa\s+)?sponsorship|not\s+(?:offering|providing|available|provided|offered)|(?:do not|don't|cannot|can't|will not|won't|unable to|not able to)\s+(?:provide|offer|consider|sponsor)|(?:visa\s+)?sponsorship\s+(?:is\s+)?(?:not available|not provided|not offered|unavailable|excluded))\b/i;
   if (negative.test(value)) return 'not_supported';
 
-  const positive = /\\b(we (?:can|will|do) sponsor|visa sponsorship (?:is )?(?:available|provided|offered)|sponsorship (?:is )?(?:available|provided|offered|considered)|(?:will|can) sponsor (?:the )?(?:successful )?candidate|employer-sponsored visa|work permit sponsorship (?:available|provided|offered)|sponsor(?:ship)? available for (?:international|overseas) applicants)\\b/i;
+  const positive = /\b(we (?:can|will|do) sponsor|visa sponsorship (?:is )?(?:available|provided|offered)|sponsorship (?:is )?(?:available|provided|offered|considered)|(?:will|can) sponsor (?:the )?(?:successful )?candidate|employer-sponsored visa|work permit sponsorship (?:available|provided|offered)|sponsor(?:ship)? available for (?:international|overseas) applicants)\b/i;
   return positive.test(value) ? 'confirmed' : 'unknown';
 }
 
@@ -35,7 +35,7 @@ export function classifyAuthenticity(job: Partial<JobItem>): EvidenceState {
   if (job.authenticity_status === 'suspicious') return 'not_supported';
   if (job.authenticity_status !== 'likely_official') return 'unknown';
 
-  const host = parsed.hostname.toLowerCase().replace(/^www\\./, '');
+  const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
   const knownAts = ['boards.greenhouse.io', 'job-boards.greenhouse.io', 'jobs.ashbyhq.com', 'jobs.lever.co'];
   const officialSource = /google careers/i.test(String(job.source || ''));
   const googleHost = host === 'google.com' || host.endsWith('.google.com');
@@ -46,24 +46,24 @@ export function classifyAuthenticity(job: Partial<JobItem>): EvidenceState {
 export function classifyRoleFit(job: Partial<JobItem>): EvidenceState {
   const title = String(job.title || '').toLowerCase();
   const description = String(job.description || '').toLowerCase();
-  const hardwareHeavyTitle = /\\b(electronics? technician|electrical technician|electronics? engineer|electrical engineer|hardware engineer|hardware technician|hardware validation engineer|hardware test engineer|product hardware engineer|pcb designer|pcb design engineer|circuit design engineer|hardware test technician|assembly technician|electrical installer|electrical design engineer)\\b/i.test(title);
+  const hardwareHeavyTitle = /\b(electronics? technician|electrical technician|electronics? engineer|electrical engineer|hardware engineer|hardware technician|hardware validation engineer|hardware test engineer|product hardware engineer|pcb designer|pcb design engineer|circuit design engineer|hardware test technician|assembly technician|electrical installer|electrical design engineer)\b/i.test(title);
   if (hardwareHeavyTitle) return 'not_supported';
 
-  const explicitElectronicsDuties = /\\b(pcb layout|schematic capture|circuit design|soldering|electrical installation|circuit board assembly|component-level repair|electronic assembly)\\b/i.test(description);
-  const softwareOrientedTitle = /\\b(software|application|backend|back-end|frontend|front-end|qa|quality assurance|test automation|data|ai|machine learning|robotics software|firmware|cloud|it support|technical support|systems analyst|graduate|junior developer)\\b/i.test(title);
+  const explicitElectronicsDuties = /\b(pcb layout|schematic capture|circuit design|soldering|electrical installation|circuit board assembly|component-level repair|electronic assembly)\b/i.test(description);
+  const softwareOrientedTitle = /\b(software|application|backend|back-end|frontend|front-end|qa|quality assurance|test automation|data|ai|machine learning|robotics software|firmware|cloud|it support|technical support|systems analyst|graduate|junior developer)\b/i.test(title);
   if (explicitElectronicsDuties && !softwareOrientedTitle) return 'not_supported';
   return 'confirmed';
 }
 
 function isRemoteRole(job: Partial<JobItem>): boolean {
-  return /\\b(remote|worldwide|work from anywhere|anywhere in the world)\\b/i.test(
+  return /\b(remote|worldwide|work from anywhere|anywhere in the world)\b/i.test(
     `${job.location || ''} ${job.title || ''} ${job.description || ''}`
   );
 }
 
 function remoteIncludesCurrentResidence(profile: Partial<CandidateProfile>, job: Partial<JobItem>): boolean {
   const haystack = `${job.location || ''} ${job.title || ''} ${job.description || ''}`.toLowerCase();
-  if (/\\b(worldwide|anywhere in the world|global remote)\\b/i.test(haystack)) return true;
+  if (/\b(worldwide|anywhere in the world|global remote)\b/i.test(haystack)) return true;
   const country = (profile.residence || '').split(',').pop()?.trim().toLowerCase() || '';
   return Boolean(country && haystack.includes(country));
 }
@@ -78,7 +78,7 @@ export function evaluateHardEligibility(
   const authenticity = classifyAuthenticity(job);
   const role = classifyRoleFit(job);
   const remote = isRemoteRole(job);
-  const localSaudiRole = !remote && /\\b(saudi arabia|saudi|jeddah|riyadh)\\b/i.test(String(job.location || ''));
+  const localSaudiRole = !remote && /\b(saudi arabia|saudi|jeddah|riyadh)\b/i.test(String(job.location || ''));
   const needsVisa = !remote && !localSaudiRole;
   const remoteEligible = !remote || remoteIncludesCurrentResidence(profile, job);
 
@@ -95,7 +95,7 @@ export function evaluateHardEligibility(
     return { status: 'block', visa, authenticity, role, reasons };
   }
 
-  const localIqamaTransferConfirmed = /\\b(transferable iqama|iqama transfer (?:available|accepted)|sponsorship transfer (?:available|accepted)|transfer of sponsorship)\\b/i.test(String(job.description || ''));
+  const localIqamaTransferConfirmed = /\b(transferable iqama|iqama transfer (?:available|accepted)|sponsorship transfer (?:available|accepted)|transfer of sponsorship)\b/i.test(String(job.description || ''));
   if (authenticity !== 'confirmed' || (needsVisa && visa !== 'confirmed') || (localSaudiRole && !localIqamaTransferConfirmed)) {
     return { status: 'review', visa, authenticity, role, reasons };
   }
