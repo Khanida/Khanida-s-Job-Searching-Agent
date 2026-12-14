@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { evaluateHardEligibility } from './jobEligibility.ts';
 import JSZip from 'jszip';
 import type {
   CandidateProfile,
@@ -1768,6 +1769,7 @@ export function runJuryDeliberation(
     const hasCvEvidence = cvMatch.matchedSkills.length >= 1 || cvMatch.matchedRoles.length >= 1;
 
     const locPriority = evaluateLocationPriority(profile, job);
+    const hardEligibility = evaluateHardEligibility(profile, job);
     const isLive = job.liveness_status === 'live';
 
     const locationBoost =
@@ -1786,6 +1788,9 @@ export function runJuryDeliberation(
         Math.round(boost * 0.55)
     );
     if (!hasCvEvidence) {
+      rawScore = Math.min(34, rawScore);
+    }
+    if (hardEligibility.status !== 'pass') {
       rawScore = Math.min(34, rawScore);
     }
     if (!constraintPass) {
@@ -1807,6 +1812,7 @@ export function runJuryDeliberation(
       !matchesHandledDuplicate &&
       isLive &&
       constraintPass &&
+      hardEligibility.status === 'pass' &&
       job.authenticity_status !== 'suspicious' &&
       cvMatch.score >= 38 &&
       hasCvEvidence;
@@ -1824,9 +1830,13 @@ export function runJuryDeliberation(
         ? elig.hasLanguageMismatch
           ? 'REJECTED — LANGUAGE REQUIREMENT MISMATCH'
           : 'REJECTED — SENIORITY / PROFILE CONSTRAINT'
-        : !hasCvEvidence || cvMatch.score < 38
-          ? 'LOW CV MATCH — OFF-PROFILE DOMAIN'
-          : !isLive
+        : hardEligibility.status === 'block'
+          ? 'NOT ELIGIBLE — HARD FILTER'
+          : hardEligibility.status === 'review'
+            ? 'INVESTIGATE — ELIGIBILITY UNVERIFIED'
+            : !hasCvEvidence || cvMatch.score < 38
+              ? 'LOW CV MATCH — OFF-PROFILE DOMAIN'
+              : !isLive
             ? 'REJECTED — LINK UNAVAILABLE / UNVERIFIED'
             : finalScore >= 55
               ? 'APPROVED BY MAJORITY VOTE'
@@ -1836,9 +1846,11 @@ export function runJuryDeliberation(
       ? 'Previously rejected/dismissed in your pipeline; kept in Jury memory as a negative training example.'
       : !constraintPass
         ? elig.reason.replace(/^OBJECTION:\s*/i, '')
-        : !hasCvEvidence
-          ? 'No direct overlap with your CV skills or target role tracks; filtered out of Daily Picks.'
-          : !isLive
+        : hardEligibility.status !== 'pass'
+          ? hardEligibility.reasons.join(' ')
+          : !hasCvEvidence
+            ? 'No direct overlap with your CV skills or target role tracks; filtered out of Daily Picks.'
+            : !isLive
             ? 'Posting reachability could not be confirmed today. Excluded from the top 5.'
             : locPriority.tier === 1
               ? `Priority Tier 1: Located in your current city (${profile.residence || preferredCity}). Ranked first.`
@@ -1849,6 +1861,13 @@ export function runJuryDeliberation(
                   : 'Strong entry-level CV & skill alignment; ranked behind local and full-relocation roles.';
 
     const args = [
+      {
+        agent_name: 'Visa & Eligibility Gate',
+        agent_role: 'Mandatory Work Authorization, Country Eligibility & Role Scope',
+        argument_type: 'hard_eligibility',
+        statement: `Hard eligibility: ${hardEligibility.status.toUpperCase()}. Visa evidence: ${hardEligibility.visa}. Authenticity: ${hardEligibility.authenticity}. Role scope: ${hardEligibility.role}. ${hardEligibility.reasons.join(' ')}`,
+        score: hardEligibility.status === 'pass' ? 100 : hardEligibility.status === 'review' ? 35 : 0,
+      },
       {
         agent_name: 'Listing Availability Examiner',
         agent_role: 'Posting Link & Availability Verification',
