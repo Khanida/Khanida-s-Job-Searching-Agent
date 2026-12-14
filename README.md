@@ -133,7 +133,7 @@ The `job-search-agent-2.0` branch adds deterministic gates ahead of Gemini's jur
 
 ### Daily automation setup
 
-The daily GitHub Actions workflow calls `POST /api/cron/run` at 13:00 UTC. Configure these repository secrets:
+The daily GitHub Actions workflow is configured to call `POST /api/cron/run` at 13:00 UTC **after this branch is merged into the repository's default branch** (GitHub scheduled workflows do not run from feature branches). Configure these repository secrets:
 
 - `APP_URL`: deployed application base URL, without a trailing slash.
 - `JOB_AGENT_CRON_SECRET`: a long random secret. Set the exact same value in the deployed app environment.
