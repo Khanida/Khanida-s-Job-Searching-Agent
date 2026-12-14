@@ -1,149 +1,229 @@
 # Adeena's Job Agent
 
-A multi-agent job search dashboard for tracking, evaluating, and applying to jobs with a more deliberate hiring workflow. The app blends a local job radar, CV/profile matching, AI-driven deliberation, and a "Supreme Jury" recommendation model to surface the most realistic opportunities for a candidate.
+A personal job-search and application-tracking assistant. It gathers vacancies from multiple job feeds, compares them with a candidate profile and CV, and uses a Gemini-powered multi-agent “Supreme Jury” to rank suitable opportunities.
 
-**Live Website:** [https://ais-pre-fydkpanbgwhnloy6xrxq34-885189251864.europe-west2.run.app](https://ais-pre-fydkpanbgwhnloy6xrxq34-885189251864.europe-west2.run.app)
+The project is designed to be selective rather than simply maximize the number of listings. It applies deterministic checks for role fit, work authorization evidence, source provenance, and recent listing-page availability before a vacancy can become a Daily Pick.
 
-## Live Demo
+## Deployment links
 
-- **Live Website (Shared App URL):** [https://ais-pre-fydkpanbgwhnloy6xrxq34-885189251864.europe-west2.run.app](https://ais-pre-fydkpanbgwhnloy6xrxq34-885189251864.europe-west2.run.app)
-- **Development App URL:** [https://ais-dev-fydkpanbgwhnloy6xrxq34-885189251864.europe-west2.run.app](https://ais-dev-fydkpanbgwhnloy6xrxq34-885189251864.europe-west2.run.app)
+These Cloud Run URLs were listed in the project's previous README. Their current availability has not been independently verified as part of this documentation update.
 
-## Overview
+- **Previously listed shared deployment:** [Open app](https://ais-pre-fydkpanbgwhnloy6xrxq34-885189251864.europe-west2.run.app)
+- **Previously listed development deployment:** [Open development app](https://ais-dev-fydkpanbgwhnloy6xrxq34-885189251864.europe-west2.run.app)
 
-This project helps a job seeker:
+## What it does
 
-- monitor a live pool of job opportunities
-- score roles against a candidate profile and CV
-- track application status and reasoning
-- generate tailored CV/cover-letter drafts for shortlisted roles
-- review AI deliberation and jury-style verdicts before applying
-- keep learned preferences and match signals over time
+- Aggregates job listings from supported public feeds and employer ATS boards.
+- Matches vacancies against a candidate profile, CV skills, target roles, and experience level.
+- Applies hard eligibility checks before Gemini's jury scoring can select a Daily Pick.
+- Tracks listing status, employer/application links, source, posting date when supplied, and available salary data.
+- Records shortlists, applications, dismissals, and learned preference signals.
+- Generates tailored application material for selected roles.
+- Extracts text evidence about visa sponsorship, accommodation, relocation support, and flights.
 
-The app is built as a TypeScript React frontend with an Express backend, uses SQLite for local job and profile data, and integrates with Google Gemini AI for analysis and argument generation.
+## How job screening works
 
-## Key Features
+A high AI match score is not enough to make a job a Daily Pick. The deterministic eligibility gate runs alongside the candidate-fit and jury-scoring logic.
 
-- Job radar dashboard with filters for status, source, and liveness
-- Top-pick Jury workflow that ranks the strongest opportunities each day
-- Candidate profile and CV analysis with role-fit weighting
-- Tailored application generation for selected positions
-- Local reasoning memory via learned weights and interaction history
-- Firebase sync support for profile/Jury state persistence
-- Secure backend patterns and validation around user-owned job/profile data
+| Check | Current rule |
+|---|---|
+| International, on-site role | Explicit vacancy-level visa/work-permit sponsorship evidence is required. Generic mentions of visas, relocation, or work authorization do not count. |
+| Saudi-based, on-site role | The vacancy must explicitly mention transferable Iqama or an accepted sponsorship transfer; otherwise it remains under review. |
+| Remote role | The listing must include Saudi Arabia or worldwide eligibility, and must not explicitly exclude Saudi Arabia. “Remote” alone is insufficient. |
+| Role scope | Electronics/electrical technician and engineer, PCB/circuit-design, installation, and assembly-heavy roles are excluded. Software-oriented robotics roles are not excluded simply because they mention robotics. |
+| Source provenance | Only recognized Google Careers and supported ATS URL patterns can pass the initial authenticity check. Unknown sources remain unverified. |
+| Listing availability | Supported listing pages are fetched and checked for an HTTP response and common vacancy-closure messages. A successful check is considered fresh for 24 hours. |
 
-## Tech Stack
+A vacancy that is uncertain is marked for investigation, not silently treated as eligible. These checks are evidence-based screening rules, **not legal immigration advice or a guarantee that an employer will hire or sponsor a Pakistani national**. Nationality-specific requirements must still be checked in the original vacancy or with the employer.
 
-- React 19 + Vite
-- TypeScript
-- Express + Node.js
-- SQLite (local persistence)
-- Firebase (optional cloud sync)
-- Google Gemini API
-- Tailwind-style UI and chart components
+### Important meaning of “live”
 
-## Project Structure
+“Live” means the supported listing page was reachable during the latest check and did not contain one of the closure phrases the checker recognizes. It does **not** prove that the application form accepts submissions, that the deadline has not passed, or that the vacancy is still open internally.
+
+The checker currently verifies HTTPS pages on these host patterns:
+
+- `google.com` (for the Google Careers source)
+- `boards.greenhouse.io`
+- `job-boards.greenhouse.io`
+- `jobs.ashbyhq.com`
+- `jobs.lever.co`
+
+Unsupported domains, blocked requests, redirects away from the allowlist, and timeouts are left unverified. HTTP 404/410 responses and recognized closure messages are treated as expired. This is a conservative link check, not a full application-form or recruiter verification.
+
+## Job sources
+
+The source adapters currently include:
+
+- Google Careers
+- Greenhouse employer boards
+- Ashby employer boards
+- Himalayas
+- Jobicy
+- Remote OK
+- Working Nomads
+- Arbeitnow
+- Remotive
+
+Source feeds are discovery channels. A feed returning a vacancy does not, by itself, prove that the role is suitable, open, available in Saudi Arabia, or willing to sponsor the applicant.
+
+## Benefits and salary data
+
+The source parser looks for explicit text mentioning:
+
+- Visa or work-permit sponsorship
+- Accommodation or housing benefits
+- Relocation assistance, allowance, or package
+- Flight tickets or airfare
+
+These are text signals, not confirmation of the amount, conditions, or contractual entitlement. Salary extraction stores available gross salary ranges and currency when it can parse them. The app does not currently provide a reliable tax-adjusted take-home pay or monthly-savings model. Do not treat gross salary as disposable income.
+
+## Technology
+
+- **Frontend:** React 19, Vite, TypeScript
+- **Backend:** Express on Node.js
+- **AI:** Google Gemini via `@google/genai`
+- **Database:** SQLite using Node's built-in `node:sqlite`
+- **Optional integration:** Firebase sync
+- **Charts and visuals:** Recharts, Three.js, Motion, Tailwind CSS
+
+## Project structure
 
 ```text
 .
-├── src/                 # React frontend and UI logic
-├── server/              # AI job-analysis and source aggregation logic
-├── data/                # Local SQLite database files
-├── public/              # Static assets
-├── server.ts            # Express server entry point
-├── .env.example         # Sample environment variables
-├── package.json         # Scripts and dependencies
-├── vite.config.ts       # Vite configuration
-├── firestore.rules      # Firebase rules reference
-├── security_spec.md     # Security guidance / validation checklist
-└── README.md            # Project documentation
+├── src/                         # React frontend
+├── server/                      # Job feeds, eligibility rules, AI jury logic
+├── data/                        # Local SQLite database
+├── public/                      # Static assets
+├── .github/workflows/
+│   ├── quality.yml              # Type-check, tests, production build
+│   └── daily-search.yml          # Scheduled source sync and jury run
+├── server.ts                    # Express server and API routes
+├── package.json                 # Scripts and dependencies
+├── bun.lock                     # Bun lockfile
+├── .env.example                 # Environment variable template
+└── README.md
 ```
 
-## Getting Started
+## Run locally
 
-### 1) Install dependencies
+### Requirements
+
+- Node.js 22 or later
+- Bun (recommended; the repository includes `bun.lock`)
+- A Google Gemini API key for AI-powered features
+
+### Install dependencies
+
+From the repository root:
 
 ```bash
-npm install
+bun install --frozen-lockfile
 ```
 
-Or with Bun:
+### Configure environment
 
-```bash
-bun install
-```
-
-### 2) Configure environment variables
-
-Copy the sample env file and add your credentials:
+Copy the example file:
 
 ```bash
 cp .env.example .env
 ```
 
-Then set the required values, including:
+Set your own Gemini API key in `.env`:
 
-- `GEMINI_API_KEY`: your Google Gemini API key
-- `APP_URL`: the app URL used by the deployment/runtime environment
+```dotenv
+GEMINI_API_KEY=your_gemini_api_key
+```
 
-### 3) Run the app
+Do not commit `.env`, API keys, cron secrets, Firebase credentials, or candidate data.
+
+For local development, the app uses port `3000` by default. The server reads `PORT` from the environment when supplied.
+
+### Start development server
 
 ```bash
-npm run dev
+bun run dev
 ```
 
-The app typically runs on:
+Open [http://localhost:3000](http://localhost:3000).
 
-```text
-http://localhost:3000
+## Available scripts
+
+| Command | Purpose |
+|---|---|
+| `bun run dev` | Start the TypeScript/Express development server through `tsx`. |
+| `bun run build` | Build the frontend with Vite. |
+| `bun run preview` | Preview the Vite production build. |
+| `bun run lint` | Run the TypeScript compiler with `--noEmit` (type-check; not an ESLint rule run). |
+| `bun run test` | Run the Node test runner for `server/*.test.ts` through `tsx`. |
+| `bun run clean` | Remove generated build artifacts. |
+| `bun run start` | Start the server using Node.js. |
+
+The GitHub Actions quality workflow runs dependency installation, TypeScript type-checking, tests, and the production build on pushes to `main` and the feature branch, and on pull requests targeting `main`.
+
+## Daily search automation
+
+The repository includes `.github/workflows/daily-search.yml`. Once the workflow is on the default branch, GitHub Actions schedules a daily request at **13:00 UTC (16:00 in Jeddah, Saudi Arabia)**. It can also be started manually from the Actions tab.
+
+The workflow calls:
+
+```http
+POST /api/cron/run
+Authorization: Bearer <JOB_AGENT_CRON_SECRET>
 ```
 
-## Available Scripts
+The endpoint checks the Bearer token using a timing-safe comparison, then runs source synchronization and the jury deliberation.
+
+### Required configuration
+
+Configure the following in **GitHub → Settings → Secrets and variables → Actions**:
+
+| Secret | Value |
+|---|---|
+| `APP_URL` | Base URL of the deployed app, for example `https://your-app.example.com`, without a trailing slash. |
+| `JOB_AGENT_CRON_SECRET` | A long random secret used to authorize the scheduled request. |
+
+Also set `JOB_AGENT_CRON_SECRET` as an environment variable in the deployed application. The value must match the GitHub Actions secret exactly. Never put the real value in this README, source code, or a committed `.env` file.
+
+For example, generate a secret locally with:
 
 ```bash
-npm run dev      # start the local Vite/Express app
-npm run build    # build the frontend bundle
-npm run preview  # preview the production build
-npm run lint     # run TypeScript type-checking
-npm run clean    # remove generated build artifacts
+openssl rand -hex 32
 ```
 
-## Notes
+The daily workflow **does not send the email digest**. It refreshes job sources and runs jury selection; email delivery remains a separate feature/configuration. Merging the workflow does not deploy the application or configure these secrets automatically.
 
-- The app includes a local SQLite DB under `data/jobs.db` and generates WAL files during normal operation.
-- AI-driven analysis relies on the configured Gemini key and runtime environment access.
-- Firebase sync is optional and depends on your project configuration and credentials.
+## Tests and quality checks
+
+Run the checks locally:
+
+```bash
+bun run lint
+bun run test
+bun run build
+```
+
+GitHub Actions runs the same checks through `.github/workflows/quality.yml`.
+
+The automated tests cover sponsorship language classification, source authenticity, role exclusions, remote-country eligibility, vacancy-page status, and freshness of the 24-hour listing check.
+
+## Data and security notes
+
+- The app creates/uses `data/jobs.db` for local job and candidate-profile data.
+- The repository currently has a previously committed `data/jobs.db` file (and a SQLite journal file) in Git. The `.gitignore` rules prevent newly untracked database files from being added, but **do not remove files that Git already tracks or erase them from commit history**.
+- The database contents have not been inspected as part of this README update. Before sharing or deploying this repository more widely, review the tracked database locally. If it contains CVs, personal details, application records, or credentials, remove the sensitive data from the repository and consider a history purge; rotate any credentials that may have been exposed.
+- Keep API keys and cron secrets in environment variables or secret managers. Do not store them in source control.
+- The new cron route is protected by its shared secret. This work is not a complete security audit of every existing Express API route.
+
+## Current limitations
+
+- The system does not independently confirm that a specific employer will sponsor a Pakistani national. Check nationality and right-to-work requirements in the actual vacancy or with the recruiter.
+- The listing checker does not submit test applications, inspect recruiter systems, or guarantee that an application form is still accepting submissions.
+- Unsupported job-board domains stay unverified and cannot become Daily Picks under the current strict rules.
+- Accommodation, relocation, and flight extraction identifies text evidence only; it does not validate the benefit's monetary value or contractual terms.
+- There is no reliable net-salary, tax, cost-of-living, or monthly-savings comparison yet.
+- The scheduled workflow does not dispatch daily email digests.
+- Firebase sync is optional and depends on the application's Firebase configuration.
 
 ## License
 
-This project is currently unlicensed unless a repository-level license is added later.
-
-
-## Job Search Agent 2.0 — eligibility and automation
-
-The `job-search-agent-2.0` branch adds deterministic gates ahead of Gemini's jury scoring:
-
-- Visa sponsorship is **confirmed only by explicit positive vacancy language**. Generic references to visas, relocation, work authorization, or Iqama are not treated as sponsorship.
-- Roles with explicit electronics/electrical technician, PCB, circuit-design, or installation duties are blocked. Robotics software roles remain eligible for review.
-- A remote posting must explicitly include Saudi Arabia or worldwide applicants. “Remote” by itself is not proof that a Jeddah-based applicant can work there.
-- International on-site roles require explicit vacancy-level sponsorship. Saudi-based roles remain under review unless transferable Iqama / sponsorship-transfer eligibility is stated.
-- Only secure URLs on known official ATS domains or the official Google Careers source can pass the initial authenticity gate. Other employers are marked for investigation, not assumed genuine.
-- Unknown posting dates remain **Unknown**. Retrieval time is not a publication date.
-- The daily digest is restricted to jobs that actually passed the current jury's hard gate.
-
-### Daily automation setup
-
-The daily GitHub Actions workflow is configured to call `POST /api/cron/run` at 13:00 UTC **after this branch is merged into the repository's default branch** (GitHub scheduled workflows do not run from feature branches). Configure these repository secrets:
-
-- `APP_URL`: deployed application base URL, without a trailing slash.
-- `JOB_AGENT_CRON_SECRET`: a long random secret. Set the exact same value in the deployed app environment.
-
-The cron endpoint rejects requests without a matching Bearer token. You can also run the workflow manually from GitHub Actions.
-
-### Important limitations
-
-- Source feeds are discovery channels, not proof of eligibility. A source returning a job does not establish that it is still accepting applications or will sponsor a Pakistani national.
-- “Live” currently means the source feed returned the vacancy; it is not a full employer-page revalidation. Vacancy liveness, deadline, and nationality eligibility need a second verification layer before any result can be labeled APPLY NOW.
-- Salary take-home pay and cost-of-living estimates are not yet reliable enough to score monthly savings. Do not interpret gross salary as disposable income.
-- The GitHub repository currently contains a tracked SQLite database at `data/jobs.db`. Treat this as a privacy/security issue: remove personal records from the repository and rotate/rewrite history if sensitive data was committed. Adding the path to `.gitignore` alone will not remove an already tracked file or purge Git history.
-- The Express API has additional endpoints beyond the new cron route; this change does not constitute a full API authentication or security audit.
+No `LICENSE` file is currently present. The repository has not yet been released under an open-source license.
