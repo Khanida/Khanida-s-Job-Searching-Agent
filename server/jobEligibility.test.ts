@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  classifyVisaEvidence,
+  classifyAuthenticity,
+  classifyRoleFit,
+  evaluateHardEligibility,
+} from './jobEligibility.ts';
+
+const profile = {
+  citizenship: 'Pakistani',
+  residence: 'Jeddah, Saudi Arabia',
+} as const;
+
+test('generic visa mention is not sponsorship evidence', () => {
+  assert.equal(classifyVisaEvidence('Applicants must have valid work authorization.'), 'unknown');
+  assert.equal(classifyVisaEvidence('Relocation assistance may be available.'), 'unknown');
+});
+
+test('explicit vacancy sponsorship is confirmed', () => {
+  assert.equal(classifyVisaEvidence('We can sponsor the successful candidate.'), 'confirmed');
+  assert.equal(classifyVisaEvidence('Visa sponsorship is available.'), 'confirmed');
+});
+
+test('explicit no-sponsorship language wins over generic mention', () => {
+  assert.equal(classifyVisaEvidence('Visa sponsorship is not available.'), 'not_supported');
+  assert.equal(classifyVisaEvidence('We do not offer visa sponsorship; applicants must already have the right to work.'), 'not_supported');
+});
+
+test('unverified and suspicious employers cannot pass authenticity gate', () => {
+  assert.equal(classifyAuthenticity({ url: 'https://example.com/jobs/1', authenticity_status: 'unverified' } as any), 'unknown');
+  assert.equal(classifyAuthenticity({ url: 'https://example.com/jobs/1', authenticity_status: 'suspicious' } as any), 'not_supported');
+  assert.equal(classifyAuthenticity({ url: 'http://example.com/jobs/1', authenticity_status: 'likely_official' } as any), 'not_supported');
+});
+
+test('electronics technician and circuit-design roles are excluded', () => {
+  assert.equal(classifyRoleFit({ title: 'Electronics Technician' } as any), 'not_supported');
+  assert.equal(classifyRoleFit({ title: 'Hardware Engineer', description: 'PCB layout and schematic capture' } as any), 'not_supported');
+});
+
+test('robotics software role is not excluded merely for robotics', () => {
+  assert.equal(classifyRoleFit({ title: 'Junior Robotics Software Engineer', description: 'Python, ROS, computer vision' } as any), 'confirmed');
+});
+
+test('remote role must explicitly include Saudi Arabia or worldwide', () => {
+  const result = evaluateHardEligibility(profile as any, {
+    title: 'Junior Software Engineer',
+    location: 'Remote - US only',
+    description: 'Remote role, no visa sponsorship.',
+    visa_evidence: 'Not explicitly verified',
+    url: 'https://jobs.ashbyhq.com/example/123',
+    source: 'Ashby',
+    authenticity_status: 'likely_official',
+    authenticity_evidence: 'Official employer ATS board',
+  } as any);
+  assert.equal(result.status, 'block');
+  assert.ok(result.reasons.some((reason) => reason.includes('Saudi Arabia')));
+});
+
+test('international on-site role without confirmed sponsorship is review, not pass', () => {
+  const result = evaluateHardEligibility(profile as any, {
+    title: 'Graduate Software Engineer',
+    location: 'London, UK',
+    description: 'Visa requirements apply.',
+    visa_evidence: 'Work authorization mentioned',
+    url: 'https://jobs.ashbyhq.com/example/123',
+    source: 'Ashby',
+    authenticity_status: 'likely_official',
+    authenticity_evidence: 'Official employer ATS board',
+  } as any);
+  assert.equal(result.status, 'review');
+  assert.notEqual(result.visa, 'confirmed');
+});
