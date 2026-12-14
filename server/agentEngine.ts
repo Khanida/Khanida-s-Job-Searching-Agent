@@ -182,11 +182,13 @@ const KNOWN_SKILLS = [
 ];
 
 const ROLE_PATTERNS: Array<{ role: string; keywords: string[] }> = [
-  { role: 'Junior Embedded Systems Engineer', keywords: ['embedded', 'microcontroller', 'arduino', 'stm32', 'esp32', 'rtos', 'fpga', 'verilog', 'vhdl', 'firmware', 'robotics'] },
+  { role: 'Junior Robotics Software Engineer', keywords: ['robotics software', 'ros', 'python', 'computer vision', 'autonomy'] },
   { role: 'Junior Software Engineer', keywords: ['python', 'java', 'javascript', 'typescript', 'react', 'node.js', 'git', 'software', 'next.js'] },
   { role: 'QA Engineer', keywords: ['qa', 'software testing', 'selenium', 'playwright', 'cypress', 'pytest', 'junit', 'quality assurance'] },
   { role: 'Graduate Engineer', keywords: ['engineering', 'b.e.', 'b.s.', 'bachelor', 'graduate', 'computer systems', 'computer science'] },
-  { role: 'IT Support & Cloud Engineer', keywords: ['linux', 'aws', 'azure', 'docker', 'kubernetes', 'troubleshooting', 'networking', 'hardware'] },
+  { role: 'IT Support / Technical Support', keywords: ['it support', 'technical support', 'troubleshooting', 'linux', 'networking', 'cloud'] },
+  { role: 'Junior Data Analyst', keywords: ['data analyst', 'data analysis', 'excel', 'sql', 'python', 'reporting'] },
+  { role: 'Operations / Administrative Coordinator', keywords: ['operations', 'administrative', 'coordinator', 'office assistant', 'customer support'] },
   { role: 'Flutter / Mobile Developer', keywords: ['flutter', 'dart', 'firebase', 'mobile', 'android', 'ios'] },
   { role: 'UI/UX & Graphic Designer', keywords: ['figma', 'ui/ux', 'graphic design', 'adobe photoshop', 'illustrator', 'canva', 'tailwind css'] },
 ];
@@ -1252,7 +1254,7 @@ export function scoreCvMatch(
     return hasSkillMatch(hay, skill);
   });
 
-  const isTechTitle = /\b(engineer|developer|embedded|firmware|hardware|rtl|asic|fpga|qa|test|automation|software|robotics|programmer|technician|sdet|systems)\b/i.test(
+  const isTechTitle = /\b(engineer|developer|embedded|firmware|hardware|rtl|asic|fpga|qa|test|automation|software|robotics|programmer|technician|sdet|systems|administrative|admin|operations|coordinator|assistant|customer support|customer success|data analyst|it support|technical support)\b/i.test(
     titleLower
   );
 
@@ -1289,7 +1291,7 @@ export function scoreCvMatch(
 
   const isJuniorTechTitle =
     isTechTitle &&
-    /\b(junior|jr\.?|graduate|early[\s-]career|entry[\s-]level|new\s+grad|intern|internship|trainee|associate|werkstudent)\b/i.test(
+    /\b(junior|jr\.?|graduate|early[\s-]career|entry[\s-]level|new\s+grad|intern|internship|trainee|associate|werkstudent|assistant|coordinator)\b/i.test(
       titleLower
     );
 
