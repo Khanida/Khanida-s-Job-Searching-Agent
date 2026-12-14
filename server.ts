@@ -139,6 +139,17 @@ function ensureSchema() {
 
 ensureSchema();
 
+// Migrate only the untouched seed profile. Never overwrite user-customized preferences.
+db.prepare(
+  `UPDATE profile SET
+     skills='Python, C++, Java, Flutter, Firebase, HTML, CSS, JavaScript, QA, Graphic Design',
+     target_roles='Junior Software Engineer, QA Engineer, IT Support / Technical Support, Junior Data Analyst, Graduate Technology Role, Operations Coordinator, Administrative Assistant, Customer Support',
+     excluded_job_terms='electronics technician, electrical technician, electronics engineer, electrical engineer, pcb design, circuit design, electrical installation, assembly technician'
+   WHERE id=1
+     AND target_roles='Junior Embedded Systems Engineer, Junior Software Engineer, QA Engineer, Graduate Engineer'
+     AND skills='Python, C++, Java, Flutter, Firebase, HTML, CSS, JavaScript, QA, Embedded Systems, Graphic Design'`
+).run();
+
 function backfillJobSalaries() {
   const rows = db
     .prepare('SELECT id, description FROM jobs WHERE salary_min IS NULL AND salary_max IS NULL')
@@ -1014,7 +1025,7 @@ let lastSourceSyncMs = 0;
 app.post('/api/cron/run', async (req: Request, res: Response) => {
   const expected = process.env.JOB_AGENT_CRON_SECRET || '';
   const authorization = String(req.headers.authorization || '');
-  const supplied = authorization.replace(/^Bearer\\s+/i, '');
+  const supplied = authorization.replace(/^Bearer\s+/i, '');
   if (!expected || !supplied) {
     res.status(401).json({ error: 'Cron authorization is not configured or was not provided.' });
     return;
