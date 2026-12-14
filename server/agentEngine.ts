@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { classifyVisaEvidence, evaluateHardEligibility } from './jobEligibility.ts';
+import { classifyVisaEvidence, evaluateHardEligibility, isFreshlyVerifiedLiveListing } from './jobEligibility.ts';
 import JSZip from 'jszip';
 import type {
   CandidateProfile,
@@ -1763,7 +1763,7 @@ export function runJuryDeliberation(
 
     const locPriority = evaluateLocationPriority(profile, job);
     const hardEligibility = evaluateHardEligibility(profile, job);
-    const isLive = job.liveness_status === 'live';
+    const isLive = isFreshlyVerifiedLiveListing(job);
 
     const locationBoost =
       locPriority.tier <= 2
@@ -2094,7 +2094,7 @@ export function recalibrateScoresFromWeights(
     const elig = evaluateRoleEligibility(profile, job, weightMap);
     const constraintPass = elig.constraintPass;
     const locPriority = evaluateLocationPriority(profile, job);
-    const isLive = job.liveness_status === 'live';
+    const isLive = isFreshlyVerifiedLiveListing(job);
 
     const locationBoost =
       locPriority.tier <= 2
