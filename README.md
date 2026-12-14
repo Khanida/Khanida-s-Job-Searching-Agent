@@ -108,8 +108,8 @@ These are text signals, not confirmation of the amount, conditions, or contractu
 
 ### Requirements
 
-- Node.js 22 or later
-- Bun (recommended; the repository includes `bun.lock`)
+- Node.js 22.x (the GitHub Actions workflow uses Node 22)
+- Bun for reproducible dependency installation (`bun.lock` is committed)
 - A Google Gemini API key for AI-powered features
 
 ### Install dependencies
@@ -141,22 +141,22 @@ For local development, the app uses port `3000` by default. The server reads `PO
 ### Start development server
 
 ```bash
-bun run dev
+npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+This runs the server through `tsx` using Node.js. Open [http://localhost:3000](http://localhost:3000).
 
 ## Available scripts
 
 | Command | Purpose |
 |---|---|
-| `bun run dev` | Start the TypeScript/Express development server through `tsx`. |
-| `bun run build` | Build the frontend with Vite. |
-| `bun run preview` | Preview the Vite production build. |
-| `bun run lint` | Run the TypeScript compiler with `--noEmit` (type-check; not an ESLint rule run). |
-| `bun run test` | Run the Node test runner for `server/*.test.ts` through `tsx`. |
-| `bun run clean` | Remove generated build artifacts. |
-| `bun run start` | Start the server using Node.js. |
+| `npm run dev` | Start the TypeScript/Express development server through `tsx` on Node.js. |
+| `npm run build` | Build the frontend with Vite. |
+| `npm run preview` | Preview the Vite production build. |
+| `npm run lint` | Run the TypeScript compiler with `--noEmit` (type-check; not an ESLint rule run). |
+| `npm run test` | Run the Node test runner for `server/*.test.ts` through `tsx`. |
+| `npm run clean` | Remove generated build artifacts. |
+| `npm start` | Start the server using Node.js. |
 
 The GitHub Actions quality workflow runs dependency installation, TypeScript type-checking, tests, and the production build on pushes to `main` and the feature branch, and on pull requests targeting `main`.
 
@@ -197,9 +197,9 @@ The daily workflow **does not send the email digest**. It refreshes job sources 
 Run the checks locally:
 
 ```bash
-bun run lint
-bun run test
-bun run build
+npm run lint
+npm run test
+npm run build
 ```
 
 GitHub Actions runs the same checks through `.github/workflows/quality.yml`.
