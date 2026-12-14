@@ -35,6 +35,7 @@ test('unverified and suspicious employers cannot pass authenticity gate', () => 
 
 test('electronics technician and circuit-design roles are excluded', () => {
   assert.equal(classifyRoleFit({ title: 'Electronics Technician' } as any), 'not_supported');
+  assert.equal(classifyRoleFit({ title: 'Hardware Engineer' } as any), 'not_supported');
   assert.equal(classifyRoleFit({ title: 'Hardware Engineer', description: 'PCB layout and schematic capture' } as any), 'not_supported');
 });
 
@@ -70,4 +71,21 @@ test('international on-site role without confirmed sponsorship is review, not pa
   } as any);
   assert.equal(result.status, 'review');
   assert.notEqual(result.visa, 'confirmed');
+});
+
+test('Saudi on-site roles require explicit transferable Iqama evidence', () => {
+  const base = {
+    title: 'Junior Software Engineer',
+    location: 'Jeddah, Saudi Arabia',
+    url: 'https://jobs.ashbyhq.com/example/123',
+    source: 'Ashby',
+    authenticity_status: 'likely_official',
+    authenticity_evidence: 'Official employer ATS board',
+    visa_evidence: 'Not explicitly verified',
+  };
+  assert.equal(evaluateHardEligibility(profile as any, base as any).status, 'review');
+  assert.equal(evaluateHardEligibility(profile as any, {
+    ...base,
+    description: 'Transferable Iqama accepted for this vacancy.',
+  } as any).status, 'pass');
 });
