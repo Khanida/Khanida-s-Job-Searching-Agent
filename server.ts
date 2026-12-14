@@ -220,7 +220,7 @@ function getProfileRow(): CandidateProfile {
 }
 
 const EXPIRED_LIVENESS_SQL = "liveness_status IN ('expired', 'unavailable')";
-const NOT_EXPIRED_LIVENESS_SQL = "(liveness_status IS NULL OR liveness_status NOT IN ('expired', 'unavailable'))";
+const NOT_EXPIRED_LIVENESS_SQL = "(liveness_status IS NULL OR (liveness_status NOT IN ('expired', 'unavailable') AND (liveness_checked_at IS NULL OR datetime(liveness_checked_at) >= datetime('now', '-24 hours'))))";
 
 function getStats() {
   const totalRaw = Number((db.prepare('SELECT COUNT(*) as c FROM jobs').get() as { c: number }).c);
