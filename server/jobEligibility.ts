@@ -46,8 +46,9 @@ export function classifyAuthenticity(job: Partial<JobItem>): EvidenceState {
     'jobs.lever.co',
   ];
   const officialSource = /google careers/i.test(String(job.source || ''));
+  const googleHost = host === 'google.com' || host.endsWith('.google.com');
   const trustedAts = knownAts.some((domain) => host === domain || host.endsWith('.' + domain));
-  return officialSource || trustedAts ? 'confirmed' : 'unknown';
+  return (officialSource && googleHost) || trustedAts ? 'confirmed' : 'unknown';
 }
 
 export function classifyRoleFit(job: Partial<JobItem>): EvidenceState {
