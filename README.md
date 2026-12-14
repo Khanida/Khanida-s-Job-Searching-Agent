@@ -108,7 +108,7 @@ These are text signals, not confirmation of the amount, conditions, or contractu
 
 ### Requirements
 
-- Node.js 22.x (the GitHub Actions workflow uses Node 22)
+- Node.js 22.18 or later (the `start` script runs TypeScript directly in Node; [Node.js native TypeScript support](https://nodejs.org/learn/typescript/run-natively))
 - Bun for reproducible dependency installation (`bun.lock` is committed)
 - A Google Gemini API key for AI-powered features
 
