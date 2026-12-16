@@ -110,7 +110,7 @@ These are text signals, not confirmation of the amount, conditions, or contractu
 
 - Node.js 22.18 or later ([Node.js native TypeScript support](https://nodejs.org/learn/typescript/run-natively))
 - npm (included with Node.js)
-- No Gemini key or other AI API key is required
+- No third-party AI API key is required
 
 ### Install dependencies
 
