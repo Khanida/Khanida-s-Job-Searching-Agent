@@ -1286,7 +1286,7 @@ app.post('/api/profile/suggest-skills', (req: Request, res: Response) => {
     .slice(0, 5)
     .map((name) => ({
       name,
-      category: /^(python|c\\+\\+|java|javascript|typescript|sql|html|css)$/i.test(name)
+      category: /^(python|c\+\+|java|javascript|typescript|sql|html|css)$/i.test(name)
         ? 'Programming'
         : /react|flutter|firebase|node|\.net|django|flask/i.test(name)
           ? 'Framework / Tool'
