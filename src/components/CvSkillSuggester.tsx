@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Check, Loader2, Plus, Sparkles } from 'lucide-react';
-import type { GeminiSkillSuggestion } from '../types.ts';
+import type { CvSkillSuggestion } from '../types.ts';
 
 interface CvSkillSuggesterProps {
   cvText: string;
@@ -19,7 +19,7 @@ export function CvSkillSuggester({
   onAddSkill,
   onAddAllSkills,
 }: CvSkillSuggesterProps) {
-  const [suggestions, setSuggestions] = useState<GeminiSkillSuggestion[]>([]);
+  const [suggestions, setSuggestions] = useState<CvSkillSuggestion[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasAnalyzed, setHasAnalyzed] = useState(false);
@@ -43,7 +43,7 @@ export function CvSkillSuggester({
 
   const handleAnalyzeCv = async () => {
     if (!hasEnoughCvText) {
-      setError('Paste or upload at least a few lines of CV text first so Gemini can extract skills.');
+      setError('Paste or upload at least a few lines of CV text first so the local parser can extract skills.');
       return;
     }
 
@@ -61,11 +61,11 @@ export function CvSkillSuggester({
         }),
       });
       const payload = (await res.json().catch(() => ({}))) as {
-        suggestions?: GeminiSkillSuggestion[];
+        suggestions?: CvSkillSuggestion[];
         error?: string;
       };
       if (!res.ok) {
-        throw new Error(payload.error || 'Gemini could not analyze your CV right now.');
+        throw new Error(payload.error || 'The local parser could not analyze your CV.');
       }
       setSuggestions(Array.isArray(payload.suggestions) ? payload.suggestions.slice(0, 5) : []);
       setHasAnalyzed(true);
@@ -82,10 +82,10 @@ export function CvSkillSuggester({
         <div className="space-y-0.5">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
             <Sparkles className="w-3.5 h-3.5 text-blue-600 shrink-0" aria-hidden="true" />
-            <span>Gemini CV Skill Assistant</span>
+            <span>CV Skill Suggestions</span>
           </div>
           <p className="text-xs text-slate-600">
-            Parses your CV text below to recommend the top 5 relevant skills—click any skill to add it to Core Skills.
+            Extracts up to 5 skills from your CV on this device using the built-in parser—no API key or external AI service needed.
           </p>
         </div>
 
@@ -106,8 +106,8 @@ export function CvSkillSuggester({
             disabled={loading || !hasEnoughCvText}
             title={
               hasEnoughCvText
-                ? 'Analyze CV text with Gemini for Top 5 skill suggestions'
-                : 'Add at least 30 characters of CV text to enable Gemini parsing'
+                ? 'Analyze CV text locally for the top 5 skill suggestions'
+                : 'Add at least 30 characters of CV text to enable local CV parsing'
             }
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors whitespace-nowrap"
           >
@@ -123,7 +123,7 @@ export function CvSkillSuggester({
 
       {!hasEnoughCvText && (
         <p className="text-[11px] text-slate-500">
-          Paste your resume text below or upload a CV file above to activate Gemini skill extraction.
+          Paste your resume text below or upload a CV file above to activate local skill extraction.
         </p>
       )}
 
