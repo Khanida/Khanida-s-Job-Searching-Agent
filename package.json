@@ -67,6 +67,9 @@
         "dmg"
       ],
       "category": "public.app-category.productivity"
+    },
+    "directories": {
+      "output": "release"
     }
   }
 }
