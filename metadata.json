@@ -2,7 +2,5 @@
   "name": "Adeena's Job Agent",
   "description": "Hierarchical multi-agent career radar, Supreme Jury deliberation console, CV matching, and tailored application workspace.",
   "requestFramePermissions": [],
-  "majorCapabilities": [
-    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
-  ]
+  "majorCapabilities": []
 }
