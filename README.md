@@ -1,6 +1,6 @@
 # Adeena's Job Agent
 
-A personal job-search and application-tracking assistant. It gathers vacancies from multiple job feeds, compares them with a candidate profile and CV, and uses a Gemini-powered multi-agent “Supreme Jury” to rank suitable opportunities.
+A personal job-search and application-tracking assistant. It gathers vacancies from multiple job feeds, compares them with a candidate profile and CV, and uses a deterministic multi-agent “Supreme Jury” to rank suitable opportunities.
 
 The project is designed to be selective rather than simply maximize the number of listings. It applies deterministic checks for role fit, work authorization evidence, source provenance, and recent listing-page availability before a vacancy can become a Daily Pick.
 
@@ -15,7 +15,7 @@ These Cloud Run URLs were listed in the project's previous README. Their current
 
 - Aggregates job listings from supported public feeds and employer ATS boards.
 - Matches vacancies against a candidate profile, CV skills, target roles, and experience level.
-- Applies hard eligibility checks before Gemini's jury scoring can select a Daily Pick.
+- Applies hard eligibility checks before the Jury can select a Daily Pick.
 - Tracks listing status, employer/application links, source, posting date when supplied, and available salary data.
 - Records shortlists, applications, dismissals, and learned preference signals.
 - Generates tailored application material for selected roles.
@@ -81,7 +81,7 @@ These are text signals, not confirmation of the amount, conditions, or contractu
 
 - **Frontend:** React 19, Vite, TypeScript
 - **Backend:** Express on Node.js
-- **AI:** Google Gemini via `@google/genai`
+- **CV parsing:** Local, deterministic skill extraction (no external AI API key required)
 - **Database:** SQLite using Node's built-in `node:sqlite`
 - **Optional integration:** Firebase sync
 - **Charts and visuals:** Recharts, Three.js, Motion, Tailwind CSS
@@ -92,6 +92,7 @@ These are text signals, not confirmation of the amount, conditions, or contractu
 .
 ├── src/                         # React frontend
 ├── server/                      # Job feeds, eligibility rules, AI jury logic
+├── electron/                    # Electron desktop launcher
 ├── data/                        # Local SQLite database
 ├── public/                      # Static assets
 ├── .github/workflows/
@@ -99,7 +100,6 @@ These are text signals, not confirmation of the amount, conditions, or contractu
 │   └── daily-search.yml          # Scheduled source sync and jury run
 ├── server.ts                    # Express server and API routes
 ├── package.json                 # Scripts and dependencies
-├── bun.lock                     # Bun lockfile
 ├── .env.example                 # Environment variable template
 └── README.md
 ```
@@ -108,16 +108,16 @@ These are text signals, not confirmation of the amount, conditions, or contractu
 
 ### Requirements
 
-- Node.js 22.18 or later (the `start` script runs TypeScript directly in Node; [Node.js native TypeScript support](https://nodejs.org/learn/typescript/run-natively))
-- Bun for reproducible dependency installation (`bun.lock` is committed)
-- A Google Gemini API key for AI-powered features
+- Node.js 22.18 or later ([Node.js native TypeScript support](https://nodejs.org/learn/typescript/run-natively))
+- npm (included with Node.js)
+- No Gemini key or other AI API key is required
 
 ### Install dependencies
 
 From the repository root:
 
 ```bash
-bun install --frozen-lockfile
+npm install
 ```
 
 ### Configure environment
@@ -128,15 +128,9 @@ Copy the example file:
 cp .env.example .env
 ```
 
-Set your own Gemini API key in `.env`:
-
-```dotenv
-GEMINI_API_KEY=your_gemini_api_key
-```
-
 Do not commit `.env`, API keys, cron secrets, Firebase credentials, or candidate data.
 
-For local development, the app uses port `3000` by default. The server reads `PORT` from the environment when supplied.
+For local development, the app uses port `3000` by default. The server reads `PORT` and `HOST` from the environment when supplied. Desktop mode binds only to `127.0.0.1` and stores its SQLite database in the operating system's application-data directory.
 
 ### Start development server
 
@@ -156,9 +150,27 @@ This runs the server through `tsx` using Node.js. Open [http://localhost:3000](h
 | `npm run lint` | Run the TypeScript compiler with `--noEmit` (type-check; not an ESLint rule run). |
 | `npm run test` | Run the Node test runner for `server/*.test.ts` through `tsx`. |
 | `npm run clean` | Remove generated build artifacts. |
+| `npm run desktop:server` | Bundle the Express backend for the Electron desktop app. |
+| `npm run desktop:build` | Build the macOS `.dmg` installer. |
+| `npm run desktop:dir` | Package an unpacked desktop app for local testing. |
 | `npm start` | Start the server using Node.js. |
 
 The GitHub Actions quality workflow runs dependency installation, TypeScript type-checking, tests, and the production build on pushes to `main` and the feature branch, and on pull requests targeting `main`.
+
+## macOS desktop app
+
+The Electron wrapper runs the existing React/Express application locally; it does not require a hosted server. The desktop backend binds to localhost only. Your jobs, profile, CV text, and application records are stored in the macOS application-data directory, separately from the installed app, so app updates do not overwrite them.
+
+Build a macOS installer on a Mac:
+
+```bash
+npm install
+npm run desktop:build
+```
+
+The installer is written to `release/`. Open the generated `.dmg`, drag **Job Agent** into Applications, then launch it like any other Mac app. To create an unpacked app for a quick test, run `npm run desktop:dir`.
+
+The first local build downloads Electron and its packaging tools. A locally built app is not code-signed or notarized unless you configure an Apple Developer ID certificate; macOS may therefore show a Gatekeeper warning when opening it. This is expected for an unsigned personal build. Distribution to other people should use Developer ID signing and notarization.
 
 ## Daily search automation
 
@@ -208,7 +220,7 @@ The automated tests cover sponsorship language classification, source authentici
 
 ## Data and security notes
 
-- The app creates/uses `data/jobs.db` for local job and candidate-profile data.
+- The hosted/development server creates/uses `data/jobs.db`. The desktop app stores `jobs.db` under Electron's per-user application-data directory.
 - The repository currently has a previously committed `data/jobs.db` file (and a SQLite journal file) in Git. The `.gitignore` rules prevent newly untracked database files from being added, but **do not remove files that Git already tracks or erase them from commit history**.
 - The database contents have not been inspected as part of this README update. Before sharing or deploying this repository more widely, review the tracked database locally. If it contains CVs, personal details, application records, or credentials, remove the sensitive data from the repository and consider a history purge; rotate any credentials that may have been exposed.
 - Keep API keys and cron secrets in environment variables or secret managers. Do not store them in source control.
@@ -222,7 +234,7 @@ The automated tests cover sponsorship language classification, source authentici
 - Accommodation, relocation, and flight extraction identifies text evidence only; it does not validate the benefit's monetary value or contractual terms.
 - There is no reliable net-salary, tax, cost-of-living, or monthly-savings comparison yet.
 - The scheduled workflow does not dispatch daily email digests.
-- Firebase sync is optional and depends on the application's Firebase configuration.
+- Firebase sync is optional and depends on the application's Firebase configuration. CV skill suggestions use the local parser and do not call an external AI service.
 
 ## License
 
