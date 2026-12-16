@@ -93,7 +93,11 @@ async function createMainWindow() {
   });
 
   mainWindow.webContents.on('will-navigate', (event, url) => {
-    if (serverUrl && !url.startsWith(serverUrl)) {
+    let isLocalOrigin = false;
+    try {
+      isLocalOrigin = Boolean(serverUrl) && new URL(url).origin === new URL(serverUrl).origin;
+    } catch {}
+    if (!isLocalOrigin) {
       event.preventDefault();
       if (url.startsWith('https://') || url.startsWith('http://')) shell.openExternal(url);
     }
