@@ -26,7 +26,7 @@ export interface CvAnalysis {
   summary: string;
 }
 
-export interface GeminiSkillSuggestion {
+export interface CvSkillSuggestion {
   name: string;
   category: string;
   reason: string;

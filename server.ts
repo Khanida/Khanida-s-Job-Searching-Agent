@@ -33,7 +33,6 @@ import {
   sanitizeHeaderValue,
   sendGmailRawMessage,
 } from './server/emailDigest.ts';
-import { suggestTopSkillsFromCv } from './server/geminiClient.ts';
 import type {
   AgentArgument,
   ApplicationDraft,
@@ -47,7 +46,10 @@ import type {
 } from './src/types.ts';
 
 const PORT = Number(process.env.PORT || 3000);
-const DB_PATH = path.resolve(process.cwd(), 'data', 'jobs.db');
+const HOST = process.env.HOST || '0.0.0.0';
+const APP_ROOT = path.resolve(process.env.APP_ROOT || process.cwd());
+const DATA_DIR = path.resolve(process.env.JOB_AGENT_DATA_DIR || path.join(APP_ROOT, 'data'));
+const DB_PATH = path.join(DATA_DIR, 'jobs.db');
 
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 const db = new DatabaseSync(DB_PATH);
@@ -1255,39 +1257,46 @@ app.post('/api/profile', (req: Request, res: Response) => {
   });
 });
 
-app.post('/api/profile/suggest-skills', async (req: Request, res: Response) => {
+app.post('/api/profile/suggest-skills', (req: Request, res: Response) => {
   const current = getProfileRow();
   const rawCvText = typeof req.body?.cvText === 'string' ? req.body.cvText : current.cv_text;
-  const existingSkills =
-    typeof req.body?.existingSkills === 'string' ? req.body.existingSkills : current.skills;
-  const excludedSkills =
-    typeof req.body?.excludedSkills === 'string'
-      ? req.body.excludedSkills
-      : current.excluded_skills;
-  const targetRoles =
-    typeof req.body?.targetRoles === 'string' ? req.body.targetRoles : current.target_roles;
-
   const cvText = sanitizeCvText(rawCvText || '');
 
-  try {
-    const suggestions = await suggestTopSkillsFromCv({
-      cvText,
-      existingSkills: existingSkills || '',
-      excludedSkills: excludedSkills || '',
-      targetRoles: targetRoles || '',
-    });
-    res.json({
-      ok: true,
-      suggestions,
-    });
-  } catch (err) {
-    const statusProp = (err as { status?: number })?.status;
-    const httpStatus =
-      typeof statusProp === 'number' && statusProp >= 400 && statusProp < 600 ? statusProp : 502;
-    res.status(httpStatus).json({
-      error: err instanceof Error ? err.message : 'Unable to identify CV skills with Gemini.',
-    });
+  if (cvText.trim().length < 30) {
+    res.status(400).json({ error: 'Paste or upload at least a few lines of CV text first.' });
+    return;
   }
+
+  const existingSkills = new Set(
+    (typeof req.body?.existingSkills === 'string' ? req.body.existingSkills : current.skills)
+      .split(',').map((skill: string) => skill.trim().toLowerCase()).filter(Boolean)
+  );
+  const excludedSkills = new Set(
+    (typeof req.body?.excludedSkills === 'string' ? req.body.excludedSkills : current.excluded_skills)
+      .split(',').map((skill: string) => skill.trim().toLowerCase()).filter(Boolean)
+  );
+
+  // Reuse the app's deterministic CV parser. No external AI service or API key is required.
+  const parsed = analyzeCv(cvText);
+  const suggestions = parsed.skills
+    .filter((name) => {
+      const normalized = name.trim().toLowerCase();
+      return normalized && !existingSkills.has(normalized) && !excludedSkills.has(normalized);
+    })
+    .slice(0, 5)
+    .map((name) => ({
+      name,
+      category: /^(python|c\+\+|java|javascript|typescript|sql|html|css)$/i.test(name)
+        ? 'Programming'
+        : /react|flutter|firebase|node|\.net|django|flask/i.test(name)
+          ? 'Framework / Tool'
+          : /testing|quality assurance|qa|automation/i.test(name)
+            ? 'Quality'
+            : 'Technical',
+      reason: 'Detected in the CV text by the local skills parser.',
+    }));
+
+  res.json({ ok: true, suggestions });
 });
 
 function decodePdfStreamText(source: string): string[] {
@@ -1965,7 +1974,7 @@ async function startServer() {
   setInterval(ensureDaily24hDeliberation, 15 * 60 * 1000);
 
   if (process.env.NODE_ENV === 'production') {
-    const distPath = path.resolve(process.cwd(), 'dist');
+    const distPath = path.resolve(APP_ROOT, 'dist');
     app.use(express.static(distPath));
     app.get('*path', (_req: Request, res: Response) => {
       res.sendFile(path.join(distPath, 'index.html'));
@@ -1978,8 +1987,14 @@ async function startServer() {
     app.use(vite.middlewares);
   }
 
-  const httpServer = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server listening on http://0.0.0.0:${PORT}`);
+  const httpServer = app.listen(PORT, HOST, () => {
+    const address = httpServer.address();
+    const boundPort = typeof address === 'object' && address ? address.port : PORT;
+    if (process.env.DESKTOP_MODE === 'true') {
+      console.log(`DESKTOP_SERVER_READY:${boundPort}`);
+    } else {
+      console.log(`Server listening on http://${HOST}:${boundPort}`);
+    }
   });
 
   const shutdown = () => {

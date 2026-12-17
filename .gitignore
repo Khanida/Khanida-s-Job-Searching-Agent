@@ -10,3 +10,6 @@ coverage/
 # Local candidate/job data must not be committed.
 data/*.db
 data/*.db-*
+
+dist-server/
+release/
